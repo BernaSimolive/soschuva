@@ -1,0 +1,17 @@
+{
+  "name": "SOSChuva",
+  "short_name": "SOSChuva",
+  "description": "Saiba se a chuva coloca você em risco de alagamento onde você está.",
+  "lang": "pt-BR",
+  "start_url": "./#/inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EAF4FD",
+  "theme_color": "#CFEAFC",
+  "icons": [
+    { "src": "img/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

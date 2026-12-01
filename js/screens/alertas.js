@@ -1,0 +1,106 @@
+// Tela 6 — Alertas e notificações
+import { icones } from '../icones.js';
+import { lerPreferencias, gravarPreferencias, estadoPermissao, pedirPermissao, historico, testarNotificacao } from '../alertas.js';
+import { formatarHorario } from '../previsao.js';
+
+const TIPOS = [
+  ['alto', 'Estou numa zona de risco com chuva forte', 'O aviso mais importante. Recomendamos deixar ligado.', '#F87171'],
+  ['forte', 'Chuva forte se aproximando', 'Mesmo fora de zona de risco, com a antecedência escolhida abaixo.', '#60A5FA'],
+  ['medio', 'Risco médio', 'Chuva moderada numa zona de risco ou chuva forte por perto.', '#FBBF24'],
+];
+const ANTECEDENCIAS = [[30, '30 min'], [60, '1 hora'], [120, '2 horas']];
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function quando(ms) {
+  const d = new Date(ms);
+  const hoje = new Date();
+  const ontem = new Date(); ontem.setDate(hoje.getDate() - 1);
+  const dia = d.toDateString() === hoje.toDateString() ? 'hoje' : d.toDateString() === ontem.toDateString() ? 'ontem' : `${d.getDate()}/${d.getMonth() + 1}`;
+  return `${dia} ${formatarHorario(d)}`;
+}
+
+export function render(app) {
+  app.innerHTML = `
+  <div class="tela">
+    <header class="cabecalho">
+      <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar para o mapa">${icones.voltar()}</a>
+      <div><h1>Alertas</h1><p class="subtitulo">Escolha quando o SOSChuva deve avisar você</p></div>
+    </header>
+    <div class="conteudo conteudo--compacto">
+      <div id="permissao"></div>
+      <section class="cartao cartao--lista" aria-labelledby="t-tipos" id="tipos">
+        <h2 id="t-tipos" class="titulo-secao" style="padding:12px 14px 4px">Me avise quando</h2>
+        ${TIPOS.map(([k, t, d, cor]) => `
+          <label class="linha-interruptor">
+            <span class="linha-textos"><strong><span class="bolinha" style="background:${cor};width:10px;height:10px"></span>${t}</strong><span>${d}</span></span>
+            <input type="checkbox" role="switch" data-tipo="${k}">
+          </label>`).join('')}
+      </section>
+      <fieldset class="cartao antecedencia" id="antecedencia">
+        <legend class="titulo-secao">Avisar a chuva forte com antecedência de</legend>
+        <div class="opcoes">${ANTECEDENCIAS.map(([v, l]) => `
+          <label class="opcao"><input type="radio" name="antecedencia" value="${v}"><span>${l}</span></label>`).join('')}</div>
+      </fieldset>
+      <section class="caixa-sms" aria-labelledby="t-como">
+        <h2 id="t-como" class="titulo-sms">${icones.info('#1D4ED8', 18)}Como os avisos funcionam</h2>
+        <p class="nota" style="color:var(--texto-principal)">O SOSChuva confere seu risco enquanto está aberto, mesmo em segundo plano numa aba. Com ele fechado, vale a <strong>última posição conhecida</strong>: abra o sistema de vez em quando para mantê-la em dia.</p>
+        <p class="nota" style="color:var(--texto-principal)">No iPhone, os avisos só funcionam depois de <strong>adicionar o SOSChuva à tela de início</strong> pelo Safari.</p>
+      </section>
+      <section class="cartao cartao--lista" aria-labelledby="t-hist">
+        <span class="titulo-linha" style="padding:12px 14px 4px"><h2 id="t-hist" class="titulo-secao">Últimos avisos</h2><span class="nota">só neste aparelho · 7 dias</span></span>
+        <ul class="historico" id="historico"></ul>
+      </section>
+    </div>
+  </div>`;
+
+  const pref = lerPreferencias();
+  const $ = (s) => app.querySelector(s);
+
+  function desenharPermissao() {
+    const st = estadoPermissao();
+    const caixa = $('#permissao');
+    const ativo = st === 'granted';
+    $('#tipos').classList.toggle('desativado', !ativo);
+    $('#antecedencia').disabled = !ativo;
+    app.querySelectorAll('[data-tipo]').forEach((i) => { i.disabled = !ativo; });
+    if (ativo) {
+      caixa.innerHTML = `<section class="exemplo-aviso" aria-label="Exemplo de aviso">
+        <span class="nota">Assim chega o aviso no celular</span>
+        <div class="notificacao"><span class="notificacao-icone" aria-hidden="true">${icones.nuvem('#1E40AF', 22)}</span>
+          <span><span class="nota">SOSChuva · agora</span><strong style="color:#991B1B">Risco ALTO de alagamento</strong><span>Chuva forte na sua zona. Toque para ver o que fazer.</span></span></div>
+        <button type="button" class="botao botao--suave" id="testar">Enviar um aviso de teste</button>
+      </section>`;
+      $('#testar').addEventListener('click', async () => {
+        const ok = await testarNotificacao();
+        $('#testar').textContent = ok ? 'Aviso de teste enviado' : 'Não foi possível enviar o teste';
+      });
+    } else if (st === 'denied') {
+      caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>As notificações estão bloqueadas</strong>Para receber avisos, toque no cadeado ao lado do endereço do site, abra <strong>Permissões</strong> e permita <strong>Notificações</strong>.</span></div>`;
+    } else if (st === 'sem-suporte') {
+      caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>Este navegador não mostra notificações</strong>No iPhone, adicione o SOSChuva à tela de início pelo Safari e abra por lá. Os alertas por SMS da Defesa Civil (40199) continuam valendo.</span></div>`;
+    } else {
+      caixa.innerHTML = `<section class="cartao" style="border:1.5px solid var(--azul-borda)">
+        <h2 class="titulo-secao" style="font-size:1rem">Ative os avisos para saber antes da chuva</h2>
+        <p class="nota">O navegador vai pedir sua permissão. Você pode desligar quando quiser, aqui mesmo.</p>
+        <button type="button" class="botao botao--primario botao--medio" id="ativar">Ativar notificações</button></section>`;
+      $('#ativar').addEventListener('click', async () => { await pedirPermissao(); desenharPermissao(); });
+    }
+  }
+
+  app.querySelectorAll('[data-tipo]').forEach((i) => {
+    i.checked = !!pref[i.dataset.tipo];
+    i.addEventListener('change', () => { pref[i.dataset.tipo] = i.checked; gravarPreferencias(pref); });
+  });
+  app.querySelectorAll('input[name="antecedencia"]').forEach((r) => {
+    r.checked = Number(r.value) === pref.antecedencia;
+    r.addEventListener('change', () => { pref.antecedencia = Number(r.value); gravarPreferencias(pref); });
+  });
+
+  const lista = historico();
+  $('#historico').innerHTML = lista.length
+    ? lista.map((h) => `<li><a href="${esc(h.destino)}"><span class="bolinha" style="background:${h.titulo.includes('ALTO') ? '#F87171' : h.titulo.includes('passou') ? '#4ADE80' : '#60A5FA'};width:10px;height:10px;margin-top:5px"></span>
+        <span class="linha-textos"><strong>${esc(h.titulo)}</strong><span>${esc(h.texto)}</span></span><span class="nota">${quando(h.hora)}</span></a></li>`).join('')
+    : '<li class="vazio-lista">Nenhum aviso nos últimos 7 dias.</li>';
+
+  desenharPermissao();
+}

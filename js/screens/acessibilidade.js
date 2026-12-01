@@ -5,6 +5,7 @@ import { ler, gravar, apagarTudo } from '../store.js';
 const TAMANHOS = [['normal', 'Normal', 16], ['grande', 'Grande', 20], ['muito-grande', 'Muito grande', 24]];
 const FONTES = [
   ['OM', 'Open-Meteo', 'Previsão hora a hora: chuva (mm), chance, temperatura. Atualizada a cada hora.'],
+  ['MN', 'MET Norway', 'Previsão reserva, usada quando a Open-Meteo não responde.'],
   ['IN', 'INMET', 'Escala que classifica a chuva em fraca, moderada, forte e muito forte.'],
   ['OSM', 'OpenStreetMap', 'Mapa de ruas e cursos d’água usados para estimar as zonas de alagamento.'],
   ['GS', 'GeoSampa · Prefeitura de SP', 'Manchas de inundação oficiais: previstas para a versão final.'],

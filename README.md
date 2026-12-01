@@ -42,8 +42,9 @@ O GPS do navegador só funciona em `https` ou em `localhost`. Para publicar, bas
 ## Dados e APIs (todas gratuitas, sem chave)
 
 - **Open-Meteo**: previsão hora a hora e diária; geocodificação da busca
+- **MET Norway** (api.met.no): previsão reserva quando a Open-Meteo falha
 - **OpenStreetMap / Overpass**: córregos e rios (inclusive canalizados) num raio de 1,5 km; faixa de 80 m = zona de alagamento
-- **CARTO + OpenStreetMap**: mapa base (Leaflet)
+- **OpenFreeMap + OpenStreetMap**: mapa base vetorial (MapLibre GL dentro do Leaflet), recolorido no estilo minimalista
 - **ViaCEP**: busca por CEP
 - **INMET**: escala de intensidade (fraca < 2,5; moderada 2,5–10; forte 10–50; muito forte > 50 mm/h)
 - Versão final prevista: manchas de inundação oficiais do **GeoSampa**

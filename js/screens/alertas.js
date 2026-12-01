@@ -83,7 +83,24 @@ export function render(app) {
           <span><span class="nota">SOSChuva · agora</span><strong style="color:#991B1B">Risco ALTO de alagamento</strong><span>Chuva forte na sua zona. Toque para ver o que fazer.</span></span></div>
       </section>`;
     } else if (st === 'denied') {
-      caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>As notificações estão bloqueadas</strong>O navegador não deixa o SOSChuva pedir de novo. No Android: <strong>Configurações do celular → Apps → ${appInstalado() ? 'SOSChuva' : 'Chrome'} → Notificações</strong> e ative. Se estiver no navegador, também dá pelo <strong>cadeado</strong> ao lado do endereço → <strong>Permissões → Notificações</strong>. Depois, volte aqui.</span></div>`;
+      const comoApp = appInstalado();
+      caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>As notificações estão bloqueadas para este site</strong>
+        O bloqueio fica guardado no <strong>Chrome</strong>, e não só nas configurações do app. Para liberar:
+        <ol class="passos-liberar">
+          ${comoApp ? '<li>Abra o <strong>Chrome</strong> e entre em <strong>soschuva.vercel.app</strong>.</li>' : ''}
+          <li>Toque no <strong>ícone ao lado do endereço</strong> (cadeado ou ajustes) → <strong>Permissões</strong>.</li>
+          <li>Em <strong>Notificações</strong>, escolha <strong>Permitir</strong> (ou toque em <strong>Redefinir permissões</strong>).</li>
+          <li>Volte para o SOSChuva e toque no botão abaixo.</li>
+        </ol>
+        Outro caminho: Chrome → ⋮ → <strong>Configurações → Configurações do site → Notificações</strong> → soschuva.vercel.app → Permitir.</span></div>
+        <button type="button" class="botao botao--primario botao--medio" id="verificar" style="margin-top:10px">Já liberei, verificar de novo</button>`;
+      $('#verificar').addEventListener('click', async () => {
+        if (estadoPermissao() !== 'denied') { desenharPermissao(); mostrarDiagnostico(); return; }
+        const r = await pedirPermissao(); // se foi redefinido, o pedido aparece agora
+        desenharPermissao(); mostrarDiagnostico();
+        if (r === 'granted') { await testarNotificacao('confirmacao'); $('#testar-status').textContent = 'Notificações ativadas! Enviamos uma confirmação para o celular.'; }
+        else $('#testar-status').textContent = 'Ainda bloqueado para o site no Chrome. Siga os passos acima e tente de novo.';
+      });
     } else if (st === 'sem-suporte') {
       caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>Este navegador não mostra notificações</strong>No iPhone, adicione o SOSChuva à tela de início pelo Safari e abra por lá. Os alertas por SMS da Defesa Civil (40199) continuam valendo.</span></div>`;
     } else {
@@ -152,4 +169,14 @@ export function render(app) {
     : '<li class="vazio-lista">Nenhum aviso nos últimos 7 dias.</li>';
 
   desenharPermissao();
+
+  // Ao voltar das configurações do celular/Chrome, confere de novo a permissão
+  const reverificar = () => { if (document.visibilityState === 'visible' && app.isConnected) { desenharPermissao(); mostrarDiagnostico(); } };
+  document.addEventListener('visibilitychange', reverificar);
+  window.addEventListener('focus', reverificar);
+  navigator.permissions?.query({ name: 'notifications' }).then((p) => { p.onchange = reverificar; }).catch(() => {});
+  return () => {
+    document.removeEventListener('visibilitychange', reverificar);
+    window.removeEventListener('focus', reverificar);
+  };
 }

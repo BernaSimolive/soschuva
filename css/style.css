@@ -769,3 +769,4 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 .opcao-demo { padding: 0; } .opcao-demo .linha-interruptor { border-top: none; } .opcao-demo[hidden] { display: none; }
 .resumo-mini > span { white-space: nowrap; } .resumo-mini .m-int { flex-shrink: 1; }
 .demo-status { font-size: 0.8125rem; color: var(--texto-secundario); padding: 0 8px; } .demo-status:empty { display: none; }
+.passos-liberar { margin: 6px 0 6px 18px; display: flex; flex-direction: column; gap: 4px; }

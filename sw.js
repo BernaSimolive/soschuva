@@ -1,5 +1,5 @@
 // Service worker do SOSChuva: funciona offline e entrega as notificações.
-const VERSAO = 'soschuva-v9';
+const VERSAO = 'soschuva-v10';
 const ESSENCIAIS = [
   './',
   './css/style.css',

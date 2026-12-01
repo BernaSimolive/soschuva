@@ -65,7 +65,7 @@ Uma hora só conta como "com chuva" (para "Chuva às 16h · 70%" e "Chove até 1
 
 | Fonte | Para quê |
 |---|---|
-| **Open-Meteo** (Forecast) | Previsão hora a hora e diária: chance de chuva, temperatura e vento (velocidade, direção e rajadas). A chuva de cada hora é a **mediana de 5 modelos globais** (ECMWF, GFS, ICON, JMA e GEM), para um modelo exagerado sozinho não "inventar" chuva. Também a grade 9 × 9 (~18 km) da chuva e do vento ao redor no mapa |
+| **Open-Meteo** (Forecast) | Previsão hora a hora e diária: chance de chuva, temperatura e vento (velocidade, direção e rajadas). A chuva e a temperatura de cada hora são a **mediana de 5 modelos globais** (ECMWF, GFS, ICON, JMA e GEM), para um modelo exagerado sozinho não "inventar" chuva nem errar a temperatura; a máxima e a mínima do dia saem dessas horas e a temperatura de agora é interpolada entre a hora atual e a próxima. Também a grade 9 × 9 (~18 km) da chuva e do vento ao redor no mapa |
 | **MET Norway** (api.met.no) | Previsão reserva quando a Open-Meteo não responde |
 | **OpenStreetMap via Overpass** | Rios e córregos (inclusive canalizados) num raio de 1,5 km; faixa de 80 m = zona de alagamento estimada |
 | **OpenFreeMap** + **MapLibre GL** | Mapa base vetorial no estilo minimalista do protótipo (reserva: blocos do OpenStreetMap) |

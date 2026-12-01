@@ -240,7 +240,7 @@ export const LIMIAR_CHUVA = 0.5; // mm/h — abaixo disso é garoa fraca e não 
 function montarUrlModelos(lat, lon) {
   const p = new URLSearchParams({
     latitude: lat.toFixed(3), longitude: lon.toFixed(3),
-    hourly: 'precipitation', models: MODELOS.join(','),
+    hourly: 'precipitation,temperature_2m', models: MODELOS.join(','),
     timezone: 'America/Sao_Paulo', forecast_days: '7',
   });
   return `${API}?${p}`;
@@ -278,6 +278,39 @@ export function aplicarConsenso(previsao, json) {
   const atual = previsao.horas.find((x) => x.data.getTime() === agora.getTime());
   if (atual) previsao.atual.mm = atual.mm;
   previsao.consenso = series.length;
+  aplicarConsensoTemperatura(previsao, h, indice);
+  return previsao;
+}
+
+/**
+ * Temperatura pelo mesmo consenso: cada hora vira a mediana dos 5 modelos, a máxima e a mínima
+ * do dia saem dessas horas e a temperatura "agora" é interpolada entre a hora atual e a próxima.
+ */
+export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date()) {
+  const series = MODELOS.map((m) => h[`temperature_2m_${m}`]).filter(Array.isArray);
+  if (series.length < 3) return previsao;
+  for (const hora of previsao.horas) {
+    const i = indice.get(hora.data.getTime());
+    if (i == null) continue;
+    const valores = series.map((s) => s[i]).filter((v) => v != null);
+    if (valores.length < 3) continue;
+    hora.tempModelo = hora.temp;
+    hora.temp = Math.round(mediana(valores) * 10) / 10;
+  }
+  for (const dia of previsao.dias) {
+    const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString() && x.tempModelo != null);
+    if (doDia.length < 20) continue; // dia incompleto: mantém máx/mín da previsão principal
+    const temps = doDia.map((x) => x.temp);
+    dia.max = Math.max(...temps); dia.min = Math.min(...temps);
+  }
+  const inicio = new Date(agora); inicio.setMinutes(0, 0, 0);
+  const a = previsao.horas.find((x) => x.data.getTime() === inicio.getTime());
+  const b = previsao.horas.find((x) => x.data.getTime() === inicio.getTime() + 3600e3);
+  if (a?.tempModelo != null) {
+    const f = agora.getMinutes() / 60;
+    previsao.atual.temp = Math.round((b?.tempModelo != null ? a.temp + (b.temp - a.temp) * f : a.temp) * 10) / 10;
+  }
+  previsao.consensoTemp = series.length;
   return previsao;
 }
 

@@ -161,7 +161,7 @@ export function render(app, { estado }) {
     const fontes = painel.querySelector('#p-fontes');
     if (fontes) {
       fontes.textContent = p.consenso
-        ? `Chuva: mediana de ${p.consenso} modelos globais (ECMWF, GFS, ICON, JMA e GEM) via Open-Meteo · Chance de chuva e temperatura: Open-Meteo · Intensidade: INMET · Zonas: OpenStreetMap`
+        ? `Chuva${p.consensoTemp ? ' e temperatura' : ''}: mediana de ${p.consenso} modelos globais (ECMWF, GFS, ICON, JMA e GEM) via Open-Meteo · Chance de chuva: Open-Meteo · Intensidade: INMET · Zonas: OpenStreetMap`
         : `Previsão: ${p.fonte || 'Open-Meteo'} · Intensidade: INMET · Zonas de risco: OpenStreetMap (GeoSampa na versão final)`;
     }
     painel.setAttribute('aria-labelledby', `aba-${abaAtual}`);

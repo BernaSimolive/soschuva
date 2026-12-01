@@ -1,45 +1,65 @@
-// Área de chuva forte no mapa: consulta a Open-Meteo numa grade de pontos ao redor
-// da pessoa (uma única chamada com várias coordenadas) e marca onde a previsão
-// para as próximas 3 horas passa de 10 mm/h (chuva forte na escala do INMET).
+// Chuva ao redor (camada "estilo Windy"): consulta a Open-Meteo numa grade de pontos
+// em volta do local (uma única chamada com várias coordenadas) e guarda a chuva prevista
+// hora a hora nas próximas 12 horas. O mapa desenha isso como uma mancha suave animada.
 
 const API = 'https://api.open-meteo.com/v1/forecast';
-export const LIMITE_FORTE = 10;
-const PASSO_GRAUS = 0.012; // ~1,3 km
-const LADO = 5;            // grade 5 x 5 (~5 km)
+export const LIMITE_FORTE = 10;   // mm/h — chuva forte na escala do INMET
+export const HORAS = 12;          // linha do tempo: agora + 11 horas
+const PASSO_GRAUS = 0.02;         // ~2,2 km entre pontos
+const LADO = 9;                   // grade 9 x 9 (~18 km de lado)
 
-export function montarGrade(lat, lon) {
+/** Grade quadrada centrada no ponto. i = linha (sul → norte), j = coluna (oeste → leste). */
+export function montarGrade(lat, lon, lado = LADO, passo = PASSO_GRAUS) {
+  const meio = (lado - 1) / 2;
   const pontos = [];
-  const meio = Math.floor(LADO / 2);
-  for (let i = 0; i < LADO; i++) {
-    for (let j = 0; j < LADO; j++) {
-      pontos.push({ lat: lat + (i - meio) * PASSO_GRAUS, lon: lon + (j - meio) * PASSO_GRAUS });
+  for (let i = 0; i < lado; i++) {
+    for (let j = 0; j < lado; j++) {
+      pontos.push({ lat: lat + (i - meio) * passo, lon: lon + (j - meio) * passo, i, j });
     }
   }
-  return pontos;
+  return { lado, passo, centro: { lat, lon }, pontos };
 }
 
-/** Retorna os pontos da grade com o pico de chuva (mm/h) nas próximas 3 horas. */
+function horaCheia(agora) { const d = new Date(agora); d.setMinutes(0, 0, 0); return d; }
+
+/**
+ * Retorna { lado, passo, centro, pontos, horas: [Date x12], valores: [[mm/h por ponto] x12] }.
+ */
 export async function buscarAreaDeChuva(lat, lon, agora = new Date()) {
   const grade = montarGrade(lat, lon);
   const p = new URLSearchParams({
-    latitude: grade.map((g) => g.lat.toFixed(4)).join(','),
-    longitude: grade.map((g) => g.lon.toFixed(4)).join(','),
+    latitude: grade.pontos.map((g) => g.lat.toFixed(3)).join(','),
+    longitude: grade.pontos.map((g) => g.lon.toFixed(3)).join(','),
     hourly: 'precipitation',
     timezone: 'America/Sao_Paulo',
     forecast_days: '2',
   });
-  const resp = await fetch(`${API}?${p}`);
-  if (!resp.ok) throw new Error(`Open-Meteo respondeu ${resp.status}`);
-  let json = await resp.json();
+  const controle = new AbortController();
+  const tempo = setTimeout(() => controle.abort(), 15000);
+  let json;
+  try {
+    const resp = await fetch(`${API}?${p}`, { signal: controle.signal });
+    if (!resp.ok) throw new Error(`Open-Meteo respondeu ${resp.status}`);
+    json = await resp.json();
+  } finally { clearTimeout(tempo); }
   if (!Array.isArray(json)) json = [json];
-  const inicio = new Date(agora); inicio.setMinutes(0, 0, 0);
-  const fim = new Date(inicio.getTime() + 3 * 3600000);
-  return json.map((r, i) => {
-    let pico = 0;
-    r.hourly.time.forEach((t, k) => {
-      const d = new Date(t);
-      if (d >= inicio && d < fim) pico = Math.max(pico, r.hourly.precipitation[k] ?? 0);
-    });
-    return { ...grade[i], pico };
-  });
+
+  const inicio = horaCheia(agora);
+  const horas = Array.from({ length: HORAS }, (_, k) => new Date(inicio.getTime() + k * 3600000));
+  // índice de cada hora na série da API (as horas vêm como texto local "AAAA-MM-DDTHH:00")
+  const serie = json[0].hourly.time.map((t) => new Date(t).getTime());
+  const idx = horas.map((h) => serie.indexOf(h.getTime()));
+  const valores = horas.map((_, k) => grade.pontos.map((_, n) => {
+    const r = json[n] || json[json.length - 1];
+    const v = idx[k] >= 0 ? r.hourly.precipitation[idx[k]] : 0;
+    return v ?? 0;
+  }));
+  return { ...grade, horas, valores };
+}
+
+/** Maior chuva (mm/h) de um quadro e onde ela está. */
+export function picoDoQuadro(area, k) {
+  let melhor = { mm: 0, ponto: null };
+  area.valores[k].forEach((mm, n) => { if (mm > melhor.mm) melhor = { mm, ponto: area.pontos[n] }; });
+  return melhor;
 }

@@ -43,6 +43,8 @@ O GPS do navegador só funciona em `https` ou em `localhost`. Para publicar, bas
 
 - **Open-Meteo**: previsão hora a hora e diária; geocodificação da busca
 - **MET Norway** (api.met.no): previsão reserva quando a Open-Meteo falha
+- **Chuva ao redor (estilo Windy)**: grade 9 x 9 da Open-Meteo (~18 km), hora a hora nas próximas 12 h, desenhada como mancha suave em tons de azul com linha do tempo animada
+- **Windy.com (embed)**: visualização opcional de chuva, radar e acumulado (o risco não usa dados do Windy)
 - **OpenStreetMap / Overpass**: córregos e rios (inclusive canalizados) num raio de 1,5 km; faixa de 80 m = zona de alagamento
 - **OpenFreeMap + OpenStreetMap**: mapa base vetorial (MapLibre GL dentro do Leaflet), recolorido no estilo minimalista
 - **ViaCEP**: busca por CEP

@@ -295,7 +295,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .item-menu--sos { color: var(--risco-alto-texto); }
 
 .interruptor--azul input:checked { background: #2563EB; }
-.amostra--chuva { background: #9CC6F5; }
+.amostra--chuva { background: radial-gradient(circle, #2D6EEB 0%, #7DBAFA 55%, #D6EBFF 100%); }
 .etiqueta-mapa--chuva { color: #1E3A8A; }
 
 /* =========================================================
@@ -654,3 +654,25 @@ fieldset { margin: 0; border: none; padding: 0; min-width: 0; }
 html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="reduzido"]::view-transition-old(*), html[data-movimento="reduzido"]::view-transition-new(*) { animation: none !important; }
 
 .vt #app > .tela:not(.tela--mapa), .vt #app > .tela--mapa .mapa { animation: none; }
+
+/* Linha do tempo da chuva (estilo Windy) */
+.camada-chuva { transition: opacity .3s; image-rendering: auto; }
+.linha-tempo { position: absolute; left: 12px; right: 72px; bottom: calc(var(--altura-painel, 278px) + 22px); z-index: 500;
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 18px; background: rgba(255,255,255,.94);
+  box-shadow: var(--sombra-botao); transition: bottom .42s cubic-bezier(.22, .9, .25, 1); animation: subir .4s both; }
+.linha-tempo[hidden] { display: none; }
+.tela--mapa:has(.painel-inferior.arrastando) .linha-tempo { transition: none; }
+.lt-tocar { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--azul-primario, #2563EB); color: #fff;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .14s; }
+.lt-tocar:active { transform: scale(.92); }
+.lt-tocar .ic-pausar, .lt-tocar[aria-pressed="true"] .ic-tocar { display: none; }
+.lt-tocar[aria-pressed="true"] .ic-pausar { display: block; }
+.lt-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lt-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.8125rem; }
+.lt-topo strong { white-space: nowrap; }
+.lt-topo span { color: var(--chuva-texto); font-weight: 700; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linha-tempo input[type="range"] { width: 100%; height: 24px; margin: 0; accent-color: #2563EB; cursor: pointer; }
+.lt-legenda { display: flex; align-items: center; gap: 6px; font-size: 0.6875rem; color: var(--texto-secundario); }
+.lt-barra { flex: 1; height: 6px; border-radius: 3px; }
+@media (min-width: 1024px) { .tela--mapa .linha-tempo { left: 440px; right: 84px; bottom: 32px; max-width: 520px; } }
+@media (min-width: 600px) and (max-width: 1023px) { .tela--mapa .linha-tempo { left: max(12px, calc(50% - 300px)); right: max(72px, calc(50% - 300px)); } }

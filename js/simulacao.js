@@ -1,7 +1,7 @@
 // Simulação de cenários de risco — só para demonstração do protótipo (vídeo/apresentação).
 // Gera previsão, zona e área de chuva fictícias em volta do ponto atual. Nada é salvo
 // e nenhuma notificação é registrada no histórico.
-import { montarGrade } from './chuva-area.js';
+import { montarGrade, HORAS } from './chuva-area.js';
 
 export const CENARIOS = {
   'risco-alto': { rotulo: 'Risco alto', descricao: 'zona de alagamento + chuva forte' },
@@ -55,11 +55,25 @@ export function zonasSimuladas(cenario, p) {
   return [{ nome: 'Córrego (simulado)', pontos }];
 }
 
-/** Área de chuva fictícia (mesmo formato de buscarAreaDeChuva). */
-export function areaSimulada(cenario, p) {
-  const pico = cenario === 'risco-alto' ? 27 : cenario === 'risco-medio' ? 12.5 : 1.1;
-  return montarGrade(p.lat, p.lon).map((g) => {
-    const d = Math.hypot(g.lat - (p.lat + 0.004), g.lon - (p.lon - 0.003));
-    return { ...g, pico: Math.max(0, pico * (1 - d / 0.035)) };
+/** Área de chuva fictícia (mesmo formato de buscarAreaDeChuva): um temporal que
+ *  atravessa a região de sudoeste para nordeste e passa sobre o ponto no pico. */
+export function areaSimulada(cenario, p, agora = new Date()) {
+  const grade = montarGrade(p.lat, p.lon);
+  const inicio = new Date(agora); inicio.setMinutes(0, 0, 0);
+  const perfil = PERFIS[cenario] || PERFIS['risco-baixo'];
+  const intensidade = Math.max(...perfil);
+  const horas = Array.from({ length: HORAS }, (_, k) => new Date(inicio.getTime() + k * 3600000));
+  const pico = perfil.indexOf(intensidade);
+  const valores = horas.map((_, k) => {
+    const desloc = (k - pico) * 0.022; // ~2,4 km por hora
+    const cLat = p.lat + desloc * 0.6;
+    const cLon = p.lon + desloc;
+    const forca = Math.max(perfil[k] ?? 0, intensidade * Math.exp(-((k - pico) ** 2) / 8));
+    return grade.pontos.map((g) => {
+      const d = Math.hypot((g.lat - cLat) / 0.035, (g.lon - cLon) / 0.05);
+      const celula2 = Math.hypot((g.lat - cLat - 0.04) / 0.02, (g.lon - cLon + 0.03) / 0.025);
+      return Math.max(0, forca * Math.exp(-d * d) + forca * 0.35 * Math.exp(-celula2 * celula2));
+    });
   });
+  return { ...grade, horas, valores };
 }

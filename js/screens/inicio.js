@@ -10,6 +10,7 @@ import { calcularRisco } from '../risco.js';
 import { buscarAreaDeChuva, LIMITE_FORTE } from '../chuva-area.js';
 import { ler, gravar } from '../store.js';
 import { avaliarAlertas } from '../alertas.js';
+import { adicionarMapaBase } from '../mapa-base.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;
@@ -121,13 +122,7 @@ export function render(app, { estado, params = {} }) {
   const inicio = estado.posicao || SAO_PAULO;
   const mapa = L.map($('#mapa'), { zoomControl: false, attributionControl: true }).setView([inicio.lat, inicio.lon], estado.posicao ? 16 : 12);
   mapa.attributionControl.setPrefix(false);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd', className: 'camada-base',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-  }).addTo(mapa);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd', className: 'camada-rotulos', pane: 'overlayPane',
-  }).addTo(mapa);
+  adicionarMapaBase(L, mapa);
 
   const grupoChuva = L.layerGroup().addTo(mapa);
   const grupoZonas = L.layerGroup().addTo(mapa);
@@ -328,19 +323,31 @@ export function render(app, { estado, params = {} }) {
     }
     carregando = true;
     ultimoCarregado = pos;
-    const [rPrev, rZonas] = await Promise.allSettled([buscarPrevisao(pos.lat, pos.lon), carregarZonas(pos.lat, pos.lon)]);
-    carregando = false;
-    if (destruido) return;
-
+    // Previsão e zonas em paralelo; a previsão aparece assim que chega (não espera as zonas)
     let zona = { situacao: 'desconhecida' };
-    if (rZonas.status === 'fulfilled') {
-      zona = situacaoNaZona(pos, rZonas.value);
-      if (camadaZonasLigada) desenharZonas(rZonas.value, pos);
-      ultimasZonas = rZonas.value;
-    }
+    let previsaoAtual = null;
+    let zonasProntas = false;
+    carregarZonas(pos.lat, pos.lon).then((cursos) => {
+      if (destruido) return;
+      zonasProntas = true;
+      zona = situacaoNaZona(pos, cursos);
+      ultimasZonas = cursos;
+      if (camadaZonasLigada) desenharZonas(cursos, pos);
+      if (previsaoAtual) { // recalcula o risco já com a zona
+        estado.zona = zona;
+        const risco = calcularRisco(previsaoAtual, zona);
+        mostrarRisco(risco);
+        if (!estado.local) avaliarAlertas(risco);
+      }
+    }).catch(() => {
+      zonasProntas = true; // sem zonas: o risco segue só pela chuva
+      if (previsaoAtual && !destruido && !estado.local) avaliarAlertas(calcularRisco(previsaoAtual, zona));
+    });
 
-    if (rPrev.status === 'fulfilled') {
-      const previsao = rPrev.value;
+    try {
+      const previsao = await buscarPrevisao(pos.lat, pos.lon);
+      if (destruido) return;
+      previsaoAtual = previsao;
       estado.previsao = previsao;
       estado.zona = zona;
       preencherPainel(previsao);
@@ -348,21 +355,27 @@ export function render(app, { estado, params = {} }) {
       mostrarRisco(risco);
       horaPrevisao = previsao.recebidoEm;
       semInternet = simularSemSinal;
-      if (!estado.local) avaliarAlertas(risco);
-    } else {
+      if (zonasProntas && !estado.local) avaliarAlertas(risco);
+    } catch (erro) {
+      if (destruido) return;
       const salva = ultimaPrevisaoSalva();
       if (salva) {
+        previsaoAtual = salva;
         preencherPainel(salva);
         const r = calcularRisco(salva, zona);
         horaPrevisao = salva.recebidoEm;
         mostrarRisco({ ...r, mensagem: `Às ${formatarHorario(new Date(salva.recebidoEm))}: ${r.mensagem.charAt(0).toLowerCase()}${r.mensagem.slice(1)}` });
       } else {
-        mostrarAviso('Não foi possível carregar a previsão', 'Verifique sua internet e tente de novo.',
+        const detalhe = erro?.semRede ? 'Verifique sua internet e tente de novo.'
+          : 'O serviço de previsão não respondeu agora. Tente de novo em instantes.';
+        mostrarAviso('Não foi possível carregar a previsão', `${detalhe} <span class="nota">(${String(erro?.message || 'erro').replace(/[<>&]/g, '')})</span>`,
           '<button type="button" class="link-acao" id="tentar-de-novo">Tentar de novo</button>');
-        $('#tentar-de-novo')?.addEventListener('click', () => carregarDados(pos));
+        $('#tentar-de-novo')?.addEventListener('click', () => { ultimoCarregado = null; carregarDados(pos); });
       }
-      semInternet = true;
+      // Só diz "sem internet" quando o aparelho realmente está sem rede
+      semInternet = simularSemSinal || erro?.semRede === true;
     }
+    carregando = false;
     atualizarSinal();
   }
 

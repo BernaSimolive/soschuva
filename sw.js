@@ -1,5 +1,5 @@
 // Service worker do SOSChuva: funciona offline e entrega as notificações.
-const VERSAO = 'soschuva-v1';
+const VERSAO = 'soschuva-v2';
 const ESSENCIAIS = [
   './',
   './css/style.css',
@@ -17,6 +17,7 @@ const ESSENCIAIS = [
   './js/dados.js',
   './js/icones.js',
   './js/localizacao.js',
+  './js/mapa-base.js',
   './js/previsao.js',
   './js/risco.js',
   './js/screens/acessibilidade.js',
@@ -31,7 +32,10 @@ const ESSENCIAIS = [
   './js/zonas.js',
   './manifest.webmanifest',
   './vendor/leaflet/leaflet.css',
-  './vendor/leaflet/leaflet.js'
+  './vendor/leaflet/leaflet.js',
+  './vendor/maplibre/leaflet-maplibre-gl.js',
+  './vendor/maplibre/maplibre-gl.css',
+  './vendor/maplibre/maplibre-gl.js',
 ];
 const CACHE_MAPA = 'soschuva-mapa';
 const LIMITE_BLOCOS_MAPA = 400;
@@ -58,7 +62,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // Blocos do mapa: usa o que já foi visto (o mapa continua aparecendo sem internet)
-  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+  if (url.hostname === 'tiles.openfreemap.org' || url.hostname === 'tile.openstreetmap.org') {
     e.respondWith(caches.open(CACHE_MAPA).then(async (cache) => {
       const salvo = await cache.match(req);
       if (salvo) return salvo;

@@ -62,7 +62,9 @@ export function render(app, { estado }) {
     const agora = new Date();
     const p = ctx.previsao;
     const em = (h) => p.horas.filter((x) => x.data >= agora && x.data < new Date(agora.getTime() + h * 3600000));
-    const itens = [['24 h', maxChance(em(24))], ['48 h', maxChance(em(48))], ['7 dias', Math.max(...p.dias.map((d) => d.chance ?? 0))]];
+    const semana = p.dias.map((d) => d.chance).filter((c) => c != null);
+    const itens = [['24 h', maxChance(em(24))], ['48 h', maxChance(em(48))], ['7 dias', semana.length ? Math.max(...semana) : null]];
+    if (itens.every(([, c]) => c == null)) return ''; // fonte reserva não informa chance
     return `<section class="cartao" aria-labelledby="t-chance"><h2 id="t-chance" class="titulo-secao">Chance de chuva</h2>
       <div class="chances">${itens.map(([l, c]) => `
         <div class="chance"><span class="chance-rotulo"><span>${l}</span><strong>${c ?? '–'}%</strong></span>
@@ -96,7 +98,7 @@ export function render(app, { estado }) {
         <thead><tr><th scope="col">Hora</th><th scope="col">Temp.</th><th scope="col">Chance</th><th scope="col">Volume</th><th scope="col">Intensidade</th></tr></thead>
         <tbody>${horas.map((h) => {
           const c = classificarChuva(h.mm);
-          return `<tr><th scope="row">${formatarHora(h.data)}</th><td>${Math.round(h.temp)}°</td><td class="azul">${h.chance ?? '–'}%</td><td><strong>${mm(h.mm)}</strong></td><td><span class="selo" data-nivel="${c.nivel}">${c.rotulo}</span></td></tr>`;
+          return `<tr><th scope="row">${formatarHora(h.data)}</th><td>${Math.round(h.temp)}°</td><td class="azul">${h.chance != null ? `${h.chance}%` : '–'}</td><td><strong>${mm(h.mm)}</strong></td><td><span class="selo" data-nivel="${c.nivel}">${c.rotulo}</span></td></tr>`;
         }).join('')}</tbody>
       </table></section>`;
   }
@@ -112,7 +114,7 @@ export function render(app, { estado }) {
         const nome = d.data.toDateString() === hoje ? 'Hoje' : DIAS[d.data.getDay()];
         const data = `${String(d.data.getDate()).padStart(2, '0')}/${String(d.data.getMonth() + 1).padStart(2, '0')}`;
         return `<li class="dia"><span class="dia-nome"><strong>${nome}</strong><span>${data}</span></span>
-          <span class="dia-meio"><span class="selo" data-nivel="${c.nivel}">${c.rotulo}</span><span class="nota">chance ${d.chance ?? '–'}%</span></span>
+          <span class="dia-meio"><span class="selo" data-nivel="${c.nivel}">${c.rotulo}</span>${d.chance != null ? `<span class="nota">chance ${d.chance}%</span>` : ''}</span>
           <strong class="dia-mm">${mm(d.mm)}</strong>
           <span class="dia-temp"><strong>${Math.round(d.max)}°</strong> <span>${Math.round(d.min)}°</span></span></li>`;
       }).join('')}</ul></section>`;

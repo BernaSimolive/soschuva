@@ -1,3 +1,4 @@
+:root { color-scheme: only light; }
 /* =========================================================
    SOSChuva — estilos base (mobile first)
    Tokens iguais às variáveis do Figma "SOSChuva · Cores"
@@ -204,8 +205,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 @media (min-width: 600px) { .tela--mapa { height: calc(100vh - 48px); } }
 .mapa { position: absolute; inset: 0; z-index: 0; background: #EEF2F7; }
 /* Estilo minimalista: base sem rótulos, levemente azulada; só nomes de ruas por cima */
-.camada-base { filter: grayscale(1) sepia(0.12) hue-rotate(175deg) saturate(1.6) brightness(1.03); }
-.camada-rotulos { opacity: 0.75; }
+.camada-osm { filter: grayscale(1) contrast(0.85) brightness(1.08) sepia(0.1) hue-rotate(175deg) saturate(1.4); }
 .leaflet-container { font-family: var(--fonte); }
 .leaflet-control-attribution { font-size: 10px; background: rgba(255,255,255,0.7) !important; }
 .leaflet-bottom.leaflet-right { bottom: calc(var(--altura-painel, 278px) - 2px); }
@@ -396,7 +396,7 @@ html[data-movimento="reduzido"] *, html[data-movimento="reduzido"] *::before, ht
 .faixa-sinal button { flex-shrink: 0; min-height: 32px; padding: 0 10px; border: 1px solid rgba(255,255,255,.55); border-radius: 10px; background: transparent; color: #fff; font-weight: 700; font-size: 0.8125rem; cursor: pointer; }
 .tela--sem-sinal .mapa-topo { top: 50px; }
 .tela--sem-sinal .painel-camadas { top: 106px; }
-.tela--sem-sinal .camada-base { filter: grayscale(1) brightness(1.02); }
+.tela--sem-sinal .camada-osm, .tela--sem-sinal .leaflet-gl-layer { filter: grayscale(1) brightness(1.02); }
 .etiqueta-mapa--ultima { color: #334155; transform: translate(-50%, 22px); }
 .etiqueta-mapa--ultima .bolinha { width: 8px; height: 8px; }
 

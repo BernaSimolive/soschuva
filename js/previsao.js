@@ -1,7 +1,9 @@
 // Previsão do tempo — API Open-Meteo (gratuita, sem chave). https://open-meteo.com
+// Reserva: MET Norway (api.met.no), usada quando a Open-Meteo está fora do ar ou sobrecarregada.
 import { gravar, ler } from './store.js';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
+const API_RESERVA = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const VALIDADE_MS = 10 * 60 * 1000; // reaproveita a previsão por 10 minutos
 
 /** Escala de intensidade do INMET (mm/h). */
@@ -89,16 +91,88 @@ export async function buscarPrevisao(lat, lon, { forcar = false } = {}) {
   const emCache = cacheMemoria.get(chave);
   if (!forcar && emCache && Date.now() - emCache.recebidoEm < VALIDADE_MS) return emCache;
 
+  const erros = [];
+  let previsao = null;
+  // 1) Open-Meteo (tenta 2 vezes) → 2) MET Norway
+  for (let tentativa = 0; tentativa < 2 && !previsao; tentativa++) {
+    try {
+      previsao = organizar(await baixarJson(montarUrl(lat, lon), 10000));
+      previsao.fonte = 'Open-Meteo';
+    } catch (e) {
+      erros.push(`Open-Meteo: ${e.message}`);
+      if (e.message === 'demorou demais') break; // não espera de novo: vai direto à reserva
+      if (tentativa === 0) await esperar(800);
+    }
+  }
+  if (!previsao) {
+    try {
+      const url = `${API_RESERVA}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+      previsao = organizarMetNo(await baixarJson(url, 12000));
+      previsao.fonte = 'MET Norway';
+    } catch (e) { erros.push(`MET Norway: ${e.message}`); }
+  }
+  if (!previsao) {
+    const erro = new Error(erros.join(' · '));
+    erro.semRede = typeof navigator !== 'undefined' && navigator.onLine === false;
+    throw erro;
+  }
+  cacheMemoria.set(chave, previsao);
+  gravar('ultima-previsao', previsao); // só a previsão; sem coordenadas
+  return previsao;
+}
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function baixarJson(url, limiteMs) {
   const controle = new AbortController();
-  const tempo = setTimeout(() => controle.abort(), 12000);
+  const tempo = setTimeout(() => controle.abort(), limiteMs);
   try {
-    const resp = await fetch(montarUrl(lat, lon), { signal: controle.signal });
-    if (!resp.ok) throw new Error(`Open-Meteo respondeu ${resp.status}`);
-    const previsao = organizar(await resp.json());
-    cacheMemoria.set(chave, previsao);
-    gravar('ultima-previsao', previsao); // só a previsão; sem coordenadas
-    return previsao;
+    let resp;
+    try { resp = await fetch(url, { signal: controle.signal }); }
+    catch (e) { throw new Error(e.name === 'AbortError' ? 'demorou demais' : 'sem conexão'); }
+    if (!resp.ok) throw new Error(`erro ${resp.status}`);
+    const json = await resp.json();
+    if (json?.error) throw new Error(json.reason || 'erro');
+    return json;
   } finally {
     clearTimeout(tempo);
   }
+}
+
+/** Converte a resposta da MET Norway para o mesmo formato de organizar(). */
+export function organizarMetNo(json, recebidoEm = Date.now()) {
+  const serie = json.properties.timeseries;
+  const horas = [];
+  for (let i = 0; i < serie.length; i++) {
+    const { time, data } = serie[i];
+    const inicio = new Date(time);
+    const temp = data.instant.details.air_temperature;
+    if (data.next_1_hours) {
+      horas.push({ data: inicio, temp, mm: data.next_1_hours.details?.precipitation_amount ?? 0, chance: data.next_1_hours.details?.probability_of_precipitation ?? null });
+    } else if (data.next_6_hours) {
+      // Passo de 6 h: divide a chuva igualmente e interpola a temperatura até o próximo ponto
+      const prox = serie[i + 1]?.data.instant.details.air_temperature ?? temp;
+      const mm6 = data.next_6_hours.details?.precipitation_amount ?? 0;
+      for (let k = 0; k < 6; k++) {
+        horas.push({ data: new Date(inicio.getTime() + k * 3600000), temp: temp + (prox - temp) * (k / 6), mm: mm6 / 6, chance: null });
+      }
+    }
+  }
+  const porDia = new Map();
+  for (const h of horas) {
+    const dia = h.data.toDateString();
+    if (!porDia.has(dia)) porDia.set(dia, []);
+    porDia.get(dia).push(h);
+  }
+  const dias = [...porDia.values()].slice(0, 7).map((hs) => {
+    const d = new Date(hs[0].data); d.setHours(12, 0, 0, 0);
+    const temps = hs.map((h) => h.temp);
+    return { data: d, max: Math.max(...temps), min: Math.min(...temps), mm: hs.reduce((a, h) => a + h.mm, 0), chance: null };
+  });
+  return {
+    recebidoEm,
+    atual: { temp: horas[0]?.temp, mm: horas[0]?.mm ?? 0 },
+    horas,
+    dias,
+  };
 }

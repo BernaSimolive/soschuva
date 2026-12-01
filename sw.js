@@ -1,5 +1,5 @@
 // Service worker do SOSChuva: funciona offline e entrega as notificações.
-const VERSAO = 'soschuva-v8';
+const VERSAO = 'soschuva-v9';
 const ESSENCIAIS = [
   './',
   './css/style.css',
@@ -81,14 +81,19 @@ self.addEventListener('fetch', (e) => {
   // APIs (previsão, zonas, busca): sempre da rede; o app guarda a última previsão por conta própria
   if (url.origin !== self.location.origin) return;
 
-  // Arquivos do próprio SOSChuva: cache primeiro, atualiza em segundo plano
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((salvo) => {
-    const daRede = fetch(req).then((resp) => {
-      if (resp.ok) caches.open(VERSAO).then((c) => c.put(req, resp.clone()));
+  // Arquivos do próprio SOSChuva: rede primeiro (sempre a versão nova); sem internet, usa o cache
+  e.respondWith((async () => {
+    try {
+      const controle = new AbortController();
+      const tempo = setTimeout(() => controle.abort(), 5000);
+      const resp = await fetch(req, { signal: controle.signal, cache: 'no-cache' });
+      clearTimeout(tempo);
+      if (resp.ok) { const copia = resp.clone(); caches.open(VERSAO).then((c) => c.put(req, copia)); }
       return resp;
-    }).catch(() => salvo || caches.match('./index.html'));
-    return salvo || daRede;
-  }));
+    } catch {
+      return (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./index.html')) || Response.error();
+    }
+  })());
 });
 
 // Toque na notificação abre o SOSChuva na tela certa

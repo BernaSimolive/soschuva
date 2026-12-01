@@ -22,7 +22,22 @@ export function estadoPermissao() {
 
 export async function pedirPermissao() {
   if (!('Notification' in window)) return 'sem-suporte';
-  try { return await Notification.requestPermission(); } catch { return Notification.permission; }
+  try {
+    // alguns navegadores antigos usam callback em vez de promessa
+    const r = await new Promise((ok) => { const p = Notification.requestPermission(ok); if (p?.then) p.then(ok); });
+    return r || Notification.permission;
+  } catch { return Notification.permission; }
+}
+
+/** Registro do service worker (é ele quem entrega a notificação no Android). */
+export async function registroDoServico(limiteMs = 4000) {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) reg = await navigator.serviceWorker.register('sw.js');
+    if (reg.active) return reg;
+    return await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(() => ok(null), limiteMs))]);
+  } catch { return null; }
 }
 
 export function historico() {
@@ -46,15 +61,16 @@ async function mostrarNotificacao(titulo, texto, destino, { nivel = 'alto' } = {
     actions: [{ action: 'abrir', title: nivel === 'alto' ? 'O que fazer agora' : 'Ver previsão' }],
     data: { destino },
   };
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) { await reg.showNotification(titulo, opcoes); return true; }
-    const n = new Notification(titulo, opcoes);
+  const reg = await registroDoServico();
+  if (reg) {
+    try { await reg.showNotification(titulo, opcoes); return true; } catch { /* tenta sem as opções extras */ }
+    try { await reg.showNotification(titulo, { body: texto, icon: opcoes.icon, data: { destino } }); return true; } catch { return false; }
+  }
+  try { // computador sem service worker
+    const n = new Notification(titulo, { body: texto, icon: opcoes.icon });
     n.onclick = () => { window.focus(); location.hash = destino; };
     return true;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
 const nivelDoAviso = (titulo) => (/ALTO/.test(titulo) ? 'alto' : /MÉDIO|forte/i.test(titulo) ? 'medio' : 'baixo');
@@ -67,6 +83,7 @@ export async function testarNotificacao(nivel = 'alto') {
   const exemplos = {
     alto: ['Risco ALTO de alagamento', 'Chuva forte na sua zona entre 16h e 18h. Toque para ver o que fazer.', '#/o-que-fazer'],
     medio: ['Chuva forte se aproximando', 'Começa por volta das 16h perto de você.', '#/previsao'],
+    confirmacao: ['Avisos do SOSChuva ativados', 'Você vai receber aqui os alertas de chuva forte e de alagamento.', '#/alertas'],
   };
   const [titulo, texto, destino] = exemplos[nivel] || exemplos.alto;
   let st = estadoPermissao();
@@ -145,3 +162,13 @@ export async function registrarSincronizacaoPeriodica() {
 
 /** Se o app está instalado (aberto como aplicativo, não numa aba). */
 export const appInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+/** Diagnóstico simples para a tela de Alertas. */
+export async function diagnostico() {
+  const reg = await registroDoServico(1500);
+  return {
+    permissao: estadoPermissao(),
+    servico: reg?.active ? 'ativo' : 'inativo',
+    modo: appInstalado() ? 'app instalado' : 'navegador',
+  };
+}

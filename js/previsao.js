@@ -248,13 +248,13 @@ export function quandoChove(previsao, agora = new Date()) {
     const maior = horas.filter((h) => h.chance != null).reduce((a, h) => (!a || h.chance > a.chance ? h : a), null);
     if (maior && maior.chance >= 40) {
       const q = maior.data.toDateString() === hoje ? `às ${formatarHora(maior.data)}` : `amanhã ${formatarHora(maior.data)}`;
-      return { texto: `${maior.chance}% de chance ${q}`, chovendo: false, hora: maior };
+      return { texto: `${maior.chance}% de chance ${q}`, curto: `${maior.chance}% ${q.replace(/^às /, 'às ')}`, chovendo: false, hora: maior };
     }
     if (maior && maior.chance >= 20) return { texto: 'Pouca chance em 24 h', chovendo: false };
     return { texto: 'Sem chuva em 24 h', chovendo: false };
   }
   const quando = prox.data.toDateString() === hoje ? `às ${formatarHora(prox.data)}` : `amanhã ${formatarHora(prox.data)}`;
-  return { texto: `Chuva ${quando}${pct(prox)}`, chovendo: false, hora: prox };
+  return { texto: `Chuva ${quando}${pct(prox)}`, curto: prox.data.toDateString() === hoje ? undefined : `Amanhã ${formatarHora(prox.data)}${pct(prox)}`, chovendo: false, hora: prox };
 }
 
 const PONTOS = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];

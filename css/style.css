@@ -532,7 +532,7 @@ fieldset { margin: 0; border: none; padding: 0; min-width: 0; }
   .tela--mapa.tela--sem-sinal .mapa-topo { top: 56px; }
   .tela--mapa .painel-inferior { left: 0; right: auto; width: 420px; padding: 8px 20px 20px; border-radius: 0; box-shadow: none; background: transparent; }
   .tela--mapa .painel-inferior .alca-botao { display: none; }
-  .tela--mapa .painel-inferior { transform: none; }
+  .tela--mapa .painel-inferior { transform: none; top: calc(var(--altura-topo, 140px) + 4px); bottom: 0; overflow-y: auto; transition: top .25s; }
   .tela--mapa .botoes-flutuantes { bottom: 32px; right: 20px; }
   .tela--mapa .maplibregl-ctrl-bottom-right { bottom: 0; }
   .tela--mapa .painel-camadas { left: 440px; right: auto; top: 20px; }
@@ -800,3 +800,6 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 .hora[data-nivel="provavel"], .selo[data-nivel="provavel"], .resumo-mini .m-int[data-nivel="provavel"],
 .bloco[data-nivel="provavel"], .bloco--branco[data-nivel="provavel"] { background: var(--chuva-fraca); }
 .barra[data-nivel="possivel"], .barra[data-nivel="provavel"] { background: var(--barra-fraca); opacity: .6; }
+
+/* barra recolhida: o texto de quando chove encolhe com reticências em vez de sair da tela */
+.resumo-mini #m-vol { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

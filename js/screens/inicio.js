@@ -319,6 +319,10 @@ export function render(app, { estado, params = {} }) {
   const observador = new ResizeObserver(() => aplicarDeslocamento(painelAberto ? 0 : alturaConteudo(), false));
   observador.observe(folha);
   observador.observe(conteudo);
+  // no computador o painel lateral começa logo abaixo da busca e do aviso de risco
+  const telaMapa = $('.tela--mapa'), topo = $('.mapa-topo');
+  const observaTopo = new ResizeObserver(() => telaMapa.style.setProperty('--altura-topo', `${topo.offsetTop + topo.offsetHeight}px`));
+  if (topo) observaTopo.observe(topo);
   largo.addEventListener?.('change', () => abrirPainel(painelAberto, false));
   abrirPainel(false, false);
 
@@ -418,7 +422,8 @@ export function render(app, { estado, params = {} }) {
     $('#m-temp').textContent = `${Math.round(previsao.atual.temp)}°`;
     $('#m-int').textContent = cls.rotulo; // só a intensidade; os milímetros ficam no painel aberto
     $('#m-int').dataset.nivel = cls.nivel;
-    $('#m-vol').textContent = quandoChove(previsao).texto;
+    const qc = quandoChove(previsao);
+    $('#m-vol').textContent = qc.curto || qc.texto; // versão curta para caber na barra recolhida
     const a = previsao.atual;
     const linhaVento = $('#r-vento');
     linhaVento.hidden = a.vento == null;
@@ -435,6 +440,13 @@ export function render(app, { estado, params = {} }) {
     }).join('');
   }
 
+  // no computador, a rodinha do mouse rola as próximas horas para o lado
+  $('#horas').addEventListener('wheel', (e) => {
+    const lista = e.currentTarget;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || lista.scrollWidth <= lista.clientWidth) return;
+    e.preventDefault();
+    lista.scrollBy({ left: e.deltaY, behavior: 'auto' });
+  }, { passive: false });
   $('#horas').addEventListener('click', (e) => {
     const b = e.target.closest('.hora');
     if (b) mostrarQuadro(Number(b.dataset.k));
@@ -778,7 +790,7 @@ export function render(app, { estado, params = {} }) {
     camadaVento.remover();
     clearInterval(repeticao);
     clearTimeout(reservaSimulacao);
-    observador.disconnect();
+    observador.disconnect(); observaTopo.disconnect();
     pararGps();
     window.removeEventListener('online', aoVoltarInternet);
     window.removeEventListener('offline', aoPerderInternet);

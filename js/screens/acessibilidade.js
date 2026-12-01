@@ -60,7 +60,13 @@ export function render(app, { estado, aplicarPreferencias, irPara }) {
       </section>
 
       <p class="aviso-final">A previsão do tempo pode errar e as zonas de risco são estimativas. O SOSChuva ajuda a se preparar, mas em perigo siga sempre a <strong>Defesa Civil (199)</strong>.</p>
-      <p class="rodape-fontes">SOSChuva · Projeto A3 · Universidade São Judas</p>
+      <p class="rodape-fontes" id="rodape">SOSChuva · Projeto A3 · Universidade São Judas</p>
+      <section class="cartao opcao-demo" id="opcao-demo" ${ler('demo-visivel', false) || ler('demo-liberado', false) ? '' : 'hidden'}>
+        <label class="linha-interruptor">
+          <span class="linha-textos"><strong>Botão de demonstração</strong><span>Mostra no mapa um botão para simular riscos, falta de sinal, o pop-up de localização e a notificação (para gravar a apresentação).</span></span>
+          <input type="checkbox" role="switch" id="demo-visivel">
+        </label>
+      </section>
     </div>
   </div>`;
 
@@ -84,10 +90,23 @@ export function render(app, { estado, aplicarPreferencias, irPara }) {
   };
   gps.addEventListener('change', () => {
     gravar('usar-gps', gps.checked);
-    if (!gps.checked) { estado.posicao = null; estado.previsao = null; }
+    if (!gps.checked) {
+      estado.posicao = null; estado.previsao = null;
+      try { sessionStorage.removeItem('soschuva.perguntou-local'); } catch { /* ignora */ }
+    }
     avisoGps();
   });
   avisoGps();
+
+  // Opção escondida: toque 5 vezes no rodapé para liberar o botão de demonstração
+  const demo = $('#demo-visivel');
+  demo.checked = ler('demo-visivel', false) === true;
+  demo.addEventListener('change', () => gravar('demo-visivel', demo.checked));
+  let toques = 0, zerar = null;
+  $('#rodape').addEventListener('click', () => {
+    toques += 1; clearTimeout(zerar); zerar = setTimeout(() => { toques = 0; }, 1500);
+    if (toques >= 5) { toques = 0; gravar('demo-liberado', true); $('#opcao-demo').hidden = false; $('#opcao-demo').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
 
   $('#apagar').addEventListener('click', () => {
     apagarTudo();

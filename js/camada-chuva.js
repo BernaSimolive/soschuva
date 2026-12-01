@@ -31,18 +31,16 @@ export function corDaChuva(mm) {
 /** Gradiente CSS da legenda (mesmas cores do mapa). */
 export const GRADIENTE_LEGENDA = `linear-gradient(90deg, ${ESCALA.slice(1).map(([, c]) => `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, c[3] + 0.25)})`).join(', ')})`;
 
-export function criarCamadaChuva(L, mapa) {
+export function criarCamadaChuva(mapa) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = RESOLUCAO;
   const ctx = canvas.getContext('2d');
   const imagem = ctx.createImageData(RESOLUCAO, RESOLUCAO);
-  let overlay = null;
   let area = null;
-  if (!mapa.getPane('chuva')) mapa.createPane('chuva').style.zIndex = 350; // abaixo das zonas de alagamento
 
-  function limites(a) {
+  function limites(a) { // [[sul, oeste], [norte, leste]]
     const meia = (a.passo * (a.lado - 1)) / 2;
-    return L.latLngBounds([a.centro.lat - meia, a.centro.lon - meia], [a.centro.lat + meia, a.centro.lon + meia]);
+    return [[a.centro.lat - meia, a.centro.lon - meia], [a.centro.lat + meia, a.centro.lon + meia]];
   }
 
   function valor(a, k, gi, gj) { // interpolação bilinear na grade
@@ -72,19 +70,13 @@ export function criarCamadaChuva(L, mapa) {
       }
     }
     ctx.putImageData(imagem, 0, 0);
-    const url = canvas.toDataURL();
-    if (!overlay) {
-      overlay = L.imageOverlay(url, limites(area), { className: 'camada-chuva', interactive: false, pane: 'chuva' }).addTo(mapa);
-    } else {
-      overlay.setUrl(url);
-      overlay.setBounds(limites(area));
-    }
+    mapa.chuva(canvas.toDataURL(), limites(area));
   }
 
   return {
     definir(novaArea) { area = novaArea; },
     desenhar,
-    remover() { if (overlay) { overlay.remove(); overlay = null; } },
+    remover() { mapa.chuva(null, null); },
     get area() { return area; },
   };
 }

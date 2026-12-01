@@ -2,6 +2,7 @@
 // Vetorial: OpenFreeMap (dados do OpenStreetMap, gratuito e sem chave) desenhado com MapLibre,
 // recolorido para as cores do protótipo e sem ícones/pontos comerciais.
 // Reserva: se o vetorial falhar, usa os blocos padrão do OpenStreetMap acinzentados.
+// O mapa em si é desenhado pelo MapLibre GL (permite girar com dois dedos).
 
 const ESTILO = 'https://tiles.openfreemap.org/styles/positron';
 const ATRIBUICAO = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openfreemap.org">OpenFreeMap</a>';
@@ -40,26 +41,33 @@ export function estiloMinimalista(estilo) {
   return estilo;
 }
 
-function camadaReserva(L) {
-  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, className: 'camada-osm', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  });
+/** Estilo reserva: blocos do OpenStreetMap acinzentados (quando o vetorial não carrega). */
+export function estiloReserva() {
+  return {
+    version: 8,
+    sources: {
+      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
+    },
+    layers: [
+      { id: 'fundo', type: 'background', paint: { 'background-color': CORES.fundo } },
+      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.85, 'raster-contrast': -0.15, 'raster-brightness-min': 0.12, 'raster-hue-rotate': 0 } },
+    ],
+  };
 }
 
-/** Adiciona o mapa base ao mapa Leaflet. Retorna 'vetorial' ou 'reserva'. */
-export async function adicionarMapaBase(L, mapa) {
-  const temWebGL = (() => {
-    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
-  })();
-  if (L.maplibreGL && window.maplibregl && temWebGL) {
-    try {
-      const resp = await fetch(ESTILO);
-      if (!resp.ok) throw new Error(`estilo ${resp.status}`);
-      const estilo = estiloMinimalista(await resp.json());
-      L.maplibreGL({ style: estilo, attribution: ATRIBUICAO, pane: 'tilePane' }).addTo(mapa);
-      return 'vetorial';
-    } catch { /* segue para a reserva */ }
+/** Estilo do mapa base: vetorial minimalista (OpenFreeMap) ou a reserva. */
+export async function obterEstilo() {
+  try {
+    const controle = new AbortController();
+    const t = setTimeout(() => controle.abort(), 8000);
+    const resp = await fetch(ESTILO, { signal: controle.signal });
+    clearTimeout(t);
+    if (!resp.ok) throw new Error(`estilo ${resp.status}`);
+    const estilo = estiloMinimalista(await resp.json());
+    for (const fonte of Object.values(estilo.sources)) if (fonte.type === 'vector') fonte.attribution = ATRIBUICAO;
+    return { estilo, tipo: 'vetorial' };
+  } catch {
+    return { estilo: estiloReserva(), tipo: 'reserva' };
   }
-  camadaReserva(L).addTo(mapa);
-  return 'reserva';
 }

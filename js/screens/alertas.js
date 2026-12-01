@@ -1,6 +1,6 @@
 // Tela 6 — Alertas e notificações
 import { icones } from '../icones.js';
-import { lerPreferencias, gravarPreferencias, estadoPermissao, pedirPermissao, historico, testarNotificacao } from '../alertas.js';
+import { lerPreferencias, gravarPreferencias, estadoPermissao, pedirPermissao, historico, testarNotificacao, appInstalado, registrarSincronizacaoPeriodica, INTERVALO_MIN } from '../alertas.js';
 import { formatarHorario } from '../previsao.js';
 
 const TIPOS = [
@@ -41,9 +41,20 @@ export function render(app) {
         <div class="opcoes">${ANTECEDENCIAS.map(([v, l]) => `
           <label class="opcao"><input type="radio" name="antecedencia" value="${v}"><span>${l}</span></label>`).join('')}</div>
       </fieldset>
+      <section class="cartao teste-aviso" aria-labelledby="t-teste">
+        <h2 id="t-teste" class="titulo-secao">Testar o aviso</h2>
+        <p class="nota">Mostra o aviso animado aqui na tela e, se as notificações estiverem ativas, também no celular.</p>
+        <div class="acoes-duplas">
+          <button type="button" class="botao botao--primario botao--medio" id="testar-alto">Risco alto</button>
+          <button type="button" class="botao botao--suave botao--medio" id="testar-medio">Chuva forte chegando</button>
+        </div>
+        <p class="nota" id="testar-status" role="status"></p>
+      </section>
       <section class="caixa-sms" aria-labelledby="t-como">
         <h2 id="t-como" class="titulo-sms">${icones.info('#1D4ED8', 18)}Como os avisos funcionam</h2>
-        <p class="nota" style="color:var(--texto-principal)">O SOSChuva confere seu risco enquanto está aberto, mesmo em segundo plano numa aba. Com ele fechado, vale a <strong>última posição conhecida</strong>: abra o sistema de vez em quando para mantê-la em dia.</p>
+        <p class="nota" style="color:var(--texto-principal)"><strong>Com o SOSChuva aberto</strong> (mesmo em segundo plano), ele confere seu risco a cada ${INTERVALO_MIN} minutos.</p>
+        <p class="nota" style="color:var(--texto-principal)"><strong>Com o SOSChuva instalado</strong> no celular, ele pede ao sistema para conferir a cada ~${INTERVALO_MIN} minutos mesmo fechado, usando a sua última posição aproximada. O próprio celular pode espaçar as conferências para poupar bateria.</p>
+        <p class="nota" id="status-segundo-plano" style="color:var(--texto-principal)"></p>
         <p class="nota" style="color:var(--texto-principal)">No iPhone, os avisos só funcionam depois de <strong>adicionar o SOSChuva à tela de início</strong> pelo Safari.</p>
       </section>
       <section class="cartao cartao--lista" aria-labelledby="t-hist">
@@ -62,18 +73,26 @@ export function render(app) {
     const ativo = st === 'granted';
     $('#tipos').classList.toggle('desativado', !ativo);
     $('#antecedencia').disabled = !ativo;
-    app.querySelectorAll('[data-tipo]').forEach((i) => { i.disabled = !ativo; });
+    for (const nivel of ['alto', 'medio']) {
+    $(`#testar-${nivel}`).addEventListener('click', async () => {
+      const ok = await testarNotificacao(nivel);
+      $('#testar-status').textContent = ok ? 'Aviso enviado também para as notificações do celular.' : 'Aviso mostrado na tela. Ative as notificações para receber no celular.';
+    });
+  }
+  (async () => {
+    const el = $('#status-segundo-plano');
+    if (!appInstalado()) { el.innerHTML = '<strong>Neste aparelho:</strong> aberto no navegador. Instale o SOSChuva (menu do navegador → <em>Instalar app</em> ou <em>Adicionar à tela inicial</em>) para conferir com ele fechado.'; return; }
+    const ok = await registrarSincronizacaoPeriodica();
+    el.innerHTML = ok ? '<strong>Neste aparelho:</strong> conferência em segundo plano ativa.' : '<strong>Neste aparelho:</strong> instalado, mas o navegador não liberou a conferência em segundo plano. Os avisos funcionam com o app aberto.';
+  })();
+
+  app.querySelectorAll('[data-tipo]').forEach((i) => { i.disabled = !ativo; });
     if (ativo) {
       caixa.innerHTML = `<section class="exemplo-aviso" aria-label="Exemplo de aviso">
         <span class="nota">Assim chega o aviso no celular</span>
         <div class="notificacao"><span class="notificacao-icone" aria-hidden="true">${icones.nuvem('#1E40AF', 22)}</span>
           <span><span class="nota">SOSChuva · agora</span><strong style="color:#991B1B">Risco ALTO de alagamento</strong><span>Chuva forte na sua zona. Toque para ver o que fazer.</span></span></div>
-        <button type="button" class="botao botao--suave" id="testar">Enviar um aviso de teste</button>
       </section>`;
-      $('#testar').addEventListener('click', async () => {
-        const ok = await testarNotificacao();
-        $('#testar').textContent = ok ? 'Aviso de teste enviado' : 'Não foi possível enviar o teste';
-      });
     } else if (st === 'denied') {
       caixa.innerHTML = `<div class="aviso aviso--medio">${icones.alerta('#92400E')}<span><strong>As notificações estão bloqueadas</strong>Para receber avisos, toque no cadeado ao lado do endereço do site, abra <strong>Permissões</strong> e permita <strong>Notificações</strong>.</span></div>`;
     } else if (st === 'sem-suporte') {
@@ -86,6 +105,19 @@ export function render(app) {
       $('#ativar').addEventListener('click', async () => { await pedirPermissao(); desenharPermissao(); });
     }
   }
+
+  for (const nivel of ['alto', 'medio']) {
+    $(`#testar-${nivel}`).addEventListener('click', async () => {
+      const ok = await testarNotificacao(nivel);
+      $('#testar-status').textContent = ok ? 'Aviso enviado também para as notificações do celular.' : 'Aviso mostrado na tela. Ative as notificações para receber no celular.';
+    });
+  }
+  (async () => {
+    const el = $('#status-segundo-plano');
+    if (!appInstalado()) { el.innerHTML = '<strong>Neste aparelho:</strong> aberto no navegador. Instale o SOSChuva (menu do navegador → <em>Instalar app</em> ou <em>Adicionar à tela inicial</em>) para conferir com ele fechado.'; return; }
+    const ok = await registrarSincronizacaoPeriodica();
+    el.innerHTML = ok ? '<strong>Neste aparelho:</strong> conferência em segundo plano ativa.' : '<strong>Neste aparelho:</strong> instalado, mas o navegador não liberou a conferência em segundo plano. Os avisos funcionam com o app aberto.';
+  })();
 
   app.querySelectorAll('[data-tipo]').forEach((i) => {
     i.checked = !!pref[i.dataset.tipo];

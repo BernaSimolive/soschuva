@@ -42,7 +42,7 @@ export function render(app, { estado, irPara }) {
 
       <div id="escolhido" aria-live="polite"></div>
       <div id="resultados" aria-live="polite"></div>
-      <p class="rodape-fontes">Busca: Open-Meteo e ViaCEP · Zonas: OpenStreetMap · Chuva: Open-Meteo</p>
+      <p class="rodape-fontes">Busca: OpenStreetMap (Photon) e ViaCEP · Zonas: OpenStreetMap · Chuva: Open-Meteo</p>
     </div>
   </div>`;
 
@@ -73,7 +73,7 @@ export function render(app, { estado, irPara }) {
     const meu = ++pedido;
     caixaResultados.innerHTML = '<p class="nota" style="padding:4px">Buscando…</p>';
     try {
-      lugares = await buscarLugares(texto);
+      lugares = await buscarLugares(texto, estado.posicao);
       if (meu !== pedido) return;
       if (!lugares.length) {
         caixaResultados.innerHTML = `<section class="vazio">
@@ -125,7 +125,7 @@ export function render(app, { estado, irPara }) {
         ${risco.nivel !== 'baixo' ? `<a class="link-acao" style="color:${n.cor}" href="#/o-que-fazer">O que fazer se for para lá</a>` : ''}
       </section>`;
     const definir = (destino) => {
-      estado.local = { nome: lugar.nome, lat: lugar.lat, lon: lugar.lon };
+      estado.local = { nome: lugar.nome, lat: lugar.lat, lon: lugar.lon, tipo: lugar.tipo };
       estado.previsao = rPrev.value;
       estado.zona = zona;
       irPara(destino);

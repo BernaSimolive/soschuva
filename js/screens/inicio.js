@@ -11,14 +11,16 @@ import { buscarAreaDeChuva, LIMITE_FORTE, picoDoQuadro } from '../chuva-area.js'
 import { criarCamadaChuva, GRADIENTE_LEGENDA } from '../camada-chuva.js';
 import { ler, gravar } from '../store.js';
 import { avaliarAlertas } from '../alertas.js';
-import { adicionarMapaBase } from '../mapa-base.js';
+import { criarMapa } from '../mapa.js';
 import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js';
-import { notificarSimulacao } from '../alertas.js';
+import { notificarSimulacao, prepararVerificacaoEmSegundoPlano, INTERVALO_MIN, testarNotificacao } from '../alertas.js';
+import { demoAtivo, painelDemoHtml } from '../demo.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;
 
 const iconeMenu = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const iconeBussola = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 15.5 12h-7z" fill="#EF4444"/><path d="M12 21.5 8.5 12h7z" fill="#94A3B8"/></svg>';
 const iconeCamadas = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 13 9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const chevron = '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const seta = (cor) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="${cor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -42,7 +44,8 @@ export function render(app, { estado, params = {} }) {
   const cenario = eCenario(params.simular) ? params.simular : null;
   estado.simulacao = cenario; // outras telas (previsão, o que fazer) mostram o mesmo cenário
   if (!cenario && estado.previsao?.simulada) { estado.previsao = null; estado.zona = null; }
-  const usarGps = ler('usar-gps', true);
+  let usarGps = ler('usar-gps', true);
+  const simularSemLocal = params.simular === 'sem-localizacao';
   app.innerHTML = `
   <div class="tela tela--mapa">
     <h1 class="visualmente-oculto">Mapa e meu risco</h1>
@@ -65,6 +68,7 @@ export function render(app, { estado, params = {} }) {
         </a>
         <button type="button" class="botao-redondo" id="botao-camadas" aria-label="Camadas do mapa" aria-expanded="false" aria-controls="painel-camadas">${iconeCamadas}</button>
       </div>
+
       <div id="vendo-local" class="vendo-local" hidden>
         <span id="vendo-texto"></span>
         <button type="button" id="voltar-gps" class="link-acao">Voltar ao meu GPS</button>
@@ -87,23 +91,19 @@ export function render(app, { estado, params = {} }) {
         <input type="checkbox" role="switch" id="camada-zonas" checked></label>
       <label class="interruptor interruptor--azul"><span><span class="amostra amostra--chuva"></span>Chuva · próximas 12 h</span>
         <input type="checkbox" role="switch" id="camada-chuva" checked></label>
-      <button type="button" class="botao-windy" id="abrir-windy">${icones.nuvem('#1D4ED8', 18)}<span>Ver radar e chuva no <strong>Windy</strong></span></button>
-      <p class="painel-fonte">Zonas: cursos d'água do OpenStreetMap · Chuva: Open-Meteo, visual inspirado no Windy</p>
+      <p class="painel-fonte">Zonas: cursos d'água do OpenStreetMap · Chuva: Open-Meteo</p>
     </div>
 
-    <div id="linha-tempo" class="linha-tempo" role="group" aria-label="Chuva ao redor nas próximas horas" hidden>
-      <button type="button" class="lt-tocar" id="lt-tocar" aria-label="Animar a chuva das próximas horas" aria-pressed="false">
-        <svg class="ic-tocar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
-        <svg class="ic-pausar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
-      </button>
-      <div class="lt-meio">
-        <div class="lt-topo"><strong id="lt-hora">Agora</strong><span id="lt-valor"></span></div>
-        <input type="range" id="lt-slider" min="0" max="11" step="1" value="0" aria-label="Hora da previsão de chuva no mapa">
-        <div class="lt-legenda" aria-hidden="true"><span>fraca</span><span class="lt-barra" style="background:${GRADIENTE_LEGENDA}"></span><span>muito forte</span></div>
-      </div>
+    <div id="chip-hora" class="chip-hora" hidden>
+      <span>${icones.nuvem('#1D4ED8', 16)}<span id="chip-hora-texto">Chuva às 16h</span></span>
+      <button type="button" id="chip-hora-agora" class="link-acao">Ver agora</button>
     </div>
 
     <div class="botoes-flutuantes">
+      ${demoAtivo() ? `<button type="button" class="botao-demo" id="botao-demo" aria-label="Demonstração do protótipo" aria-expanded="false" aria-controls="painel-demo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>` : ''}
+      <button type="button" class="botao-redondo botao-redondo--48 botao-bussola" id="bussola" aria-label="Voltar o mapa para o norte" hidden><span id="bussola-icone">${iconeBussola}</span></button>
       <button type="button" class="botao-redondo botao-redondo--48" id="centralizar" aria-label="Centralizar no GPS">${icones.navegar('#2563EB', 22)}</button>
       <a class="botao-redondo botao-redondo--48 botao-sos" href="#/o-que-fazer" aria-label="SOS: o que fazer e contatos de emergência">SOS</a>
     </div>
@@ -119,8 +119,9 @@ export function render(app, { estado, params = {} }) {
         <div class="bloco" id="bloco-int"><span class="rotulo">Intensidade</span><strong id="r-int" class="valor valor--menor">–</strong><span id="r-int-nota" class="nota">escala INMET</span></div>
         <div class="bloco"><span class="rotulo">Volume hoje</span><strong id="r-vol" class="valor">–</strong><span id="r-vol-nota" class="nota">&nbsp;</span></div>
       </div>
-      <h2 class="titulo-secao">Próximas horas</h2>
-      <ol class="horas" id="horas" aria-label="Chuva nas próximas 6 horas"></ol>
+      <div class="titulo-linha"><h2 class="titulo-secao">Próximas horas</h2><span class="dica">toque para ver no mapa</span></div>
+      <ol class="horas horas--rolagem" id="horas" aria-label="Chuva nas próximas 12 horas. Toque numa hora para ver a chuva no mapa"></ol>
+      <div class="legenda-chuva" aria-hidden="true"><span>fraca</span><span class="lt-barra" style="background:${GRADIENTE_LEGENDA}"></span><span>muito forte</span></div>
       <a class="botao botao--suave" href="#/previsao">Ver previsão completa ${seta('#1D4ED8')}</a>
       </div>
     </section>
@@ -139,26 +140,21 @@ export function render(app, { estado, params = {} }) {
       <a class="item-menu" href="#/busca">Buscar local</a>
       <a class="item-menu" href="#/alertas">Alertas</a>
       <a class="item-menu" href="#/acessibilidade">Acessibilidade e dados</a>
-      <div class="menu-demo">
-        <span>Demonstração do protótipo</span>
-        <a href="#/inicio?simular=sem-sinal">Simular sem sinal (GPS/internet)</a>
-        ${Object.entries(CENARIOS).map(([k, c]) => `<a href="#/inicio?simular=${k}">Simular ${c.rotulo.toLowerCase()} <small>(${c.descricao})</small></a>`).join('')}
-      </div>
     </nav>
 
-    <div id="windy" class="folha-windy" role="dialog" aria-modal="true" aria-labelledby="windy-titulo" hidden>
-      <div class="folha-windy-topo">
-        <div><h2 id="windy-titulo">Chuva no Windy</h2><p class="subtitulo">Visualização do Windy.com · o seu risco continua calculado pelo SOSChuva</p></div>
-        <button type="button" class="botao-redondo botao-redondo--suave" id="fechar-windy" aria-label="Fechar Windy">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-        </button>
+    ${demoAtivo() ? painelDemoHtml(CENARIOS) : ''}
+
+    <div id="modal-local" class="modal-fundo" hidden>
+      <div class="modal-local" role="dialog" aria-modal="true" aria-labelledby="modal-local-titulo" aria-describedby="modal-local-texto">
+        <div class="modal-ilustracao" aria-hidden="true">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="30" fill="#DBEAFE"/><path d="M32 49s-13-11.3-13-22a13 13 0 0 1 26 0c0 10.7-13 22-13 22z" fill="#2563EB"/><circle cx="32" cy="27" r="5" fill="#fff"/><path d="M14 14l36 36" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M14 14l36 36" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/></svg>
+        </div>
+        <h2 id="modal-local-titulo">Sem acesso à sua localização</h2>
+        <p id="modal-local-texto">O uso da localização está desligado. Sem ele, o SOSChuva não consegue saber se você está numa zona de alagamento nem avisar quando a chuva forte chegar perto.</p>
+        <p class="modal-nota">Sua posição é usada só no seu aparelho para calcular o risco.</p>
+        <button type="button" class="botao botao--primario" id="modal-permitir">${icones.navegar('#fff', 20)} Permitir localização</button>
+        <button type="button" class="botao botao--suave" id="modal-agora-nao">Agora não, vou buscar um local</button>
       </div>
-      <div class="segmentos" role="group" aria-label="Camada do Windy">
-        <button type="button" class="segmento" data-windy="rain" aria-pressed="true">Chuva prevista</button>
-        <button type="button" class="segmento" data-windy="radar" aria-pressed="false">Radar</button>
-        <button type="button" class="segmento" data-windy="rainAccu" aria-pressed="false">Acumulado</button>
-      </div>
-      <div class="windy-quadro" id="windy-quadro"></div>
     </div>
 
     <div id="carregando" class="carregando-tela" role="status" aria-live="polite" ${simularSemSinal ? 'hidden' : ''}>
@@ -182,44 +178,23 @@ export function render(app, { estado, params = {} }) {
     el._saida = setTimeout(() => { el.hidden = true; el.classList.remove('fechando'); }, 220);
   }
 
-  // ---------- Mapa ----------
-  const L = window.L;
+  // ---------- Mapa (MapLibre: pode girar com dois dedos) ----------
   const inicio = estado.posicao || SAO_PAULO;
-  const mapa = L.map($('#mapa'), { zoomControl: false, attributionControl: true }).setView([inicio.lat, inicio.lon], estado.posicao ? 16 : 12);
-  mapa.attributionControl.setPrefix(false);
-  adicionarMapaBase(L, mapa);
-
-  const grupoChuva = L.layerGroup().addTo(mapa);
-  const grupoZonas = L.layerGroup().addTo(mapa);
-  const linhasLargas = [];
-  let marcador = null, circuloPrecisao = null;
-
-  function metrosPorPixel() {
-    const lat = mapa.getCenter().lat;
-    return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** (mapa.getZoom() + 8);
-  }
-  function ajustarLarguraZonas() {
-    const largura = Math.max(6, (2 * RAIO_ZONA_M) / metrosPorPixel());
-    linhasLargas.forEach((l) => l.setStyle({ weight: largura }));
-  }
-  mapa.on('zoomend', ajustarLarguraZonas);
+  const mapa = criarMapa($('#mapa'), { lat: inicio.lat, lon: inicio.lon, zoom: estado.posicao ? 16 : 12 });
+  const bussola = $('#bussola');
+  mapa.aoGirar(() => {
+    const graus = mapa.nativo.getBearing();
+    bussola.hidden = Math.abs(graus) < 0.5;
+    $('#bussola-icone').style.transform = `rotate(${-graus}deg)`;
+  });
+  bussola.addEventListener('click', () => mapa.paraNorte());
 
   function desenharZonas(cursos, ponto) {
-    grupoZonas.clearLayers();
-    linhasLargas.length = 0;
-    for (const c of cursos) {
-      const pts = c.pontos.map((p) => [p.lat, p.lon]);
-      const larga = L.polyline(pts, { color: '#F87171', opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false });
-      linhasLargas.push(larga);
-      grupoZonas.addLayer(larga);
-      grupoZonas.addLayer(L.polyline(pts, { color: '#EF4444', opacity: 0.75, weight: 1.6, dashArray: '6 4', interactive: false }));
-    }
-    ajustarLarguraZonas();
-    // etiqueta na zona mais próxima
+    let etiqueta = null;
+    // etiqueta na zona mais próxima, a ~150 m da pessoa (para não cobrir o ponto do GPS)
     if (ponto && cursos.length) {
       const z = situacaoNaZona(ponto, cursos);
       const curso = cursos.find((c) => c.nome === z.nome) || cursos[0];
-      // etiqueta a ~150 m da pessoa, para não cobrir o ponto do GPS
       const amostras = [];
       for (let i = 1; i < curso.pontos.length; i++) {
         const a = curso.pontos[i - 1], b = curso.pontos[i];
@@ -232,66 +207,38 @@ export function render(app, { estado, params = {} }) {
         const dif = Math.abs(distanciaM(ponto, q) - 150);
         return dif < melhor.dif ? { dif, q } : melhor;
       }, { dif: Infinity, q: curso.pontos[0] }).q;
-      L.marker([meio.lat, meio.lon], {
-        interactive: false, keyboard: false,
-        icon: L.divIcon({ className: 'etiqueta-mapa etiqueta-mapa--zona', html: `${icones.alerta('#B91C1C', 14)}Zona de alagamento`, iconSize: null }),
-      }).addTo(grupoZonas);
+      etiqueta = { ...meio, html: `${icones.alerta('#B91C1C', 14)}Zona de alagamento` };
     }
+    mapa.zonas(cursos, etiqueta);
   }
 
   const semMovimento = () => document.documentElement.dataset.movimento === 'reduzido' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // ---------- Chuva ao redor: mancha suave + linha do tempo (estilo Windy) ----------
+  // ---------- Chuva ao redor: mancha suave; a hora vem dos botões "Próximas horas" ----------
   let ultimaArea = null;
   let quadro = 0;
-  let animacao = null;
-  const camadaChuva = criarCamadaChuva(L, mapa);
-  const linhaTempo = $('#linha-tempo'), slider = $('#lt-slider'), botaoTocar = $('#lt-tocar');
-  function rotuloHora(k, area) {
-    return k === 0 ? 'Agora' : `${formatarHora(area.horas[k])} · daqui a ${k} h`;
-  }
+  const camadaChuva = criarCamadaChuva(mapa);
+  const chipHora = $('#chip-hora');
   function mostrarQuadro(k) {
     const area = ultimaArea;
-    if (!area) return;
     quadro = k;
-    slider.value = String(k);
+    // destaca a hora escolhida no painel
+    app.querySelectorAll('#horas .hora').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.k) === k)));
+    chipHora.hidden = k === 0 || !area || !camadaChuvaLigada;
+    if (area) $('#chip-hora-texto').textContent = `Chuva no mapa às ${formatarHora(area.horas[k])}`;
+    if (!area || !camadaChuvaLigada) return;
     camadaChuva.desenhar(k);
-    grupoChuva.clearLayers();
     const pico = picoDoQuadro(area, k);
-    const cls = classificarChuva(pico.mm);
-    $('#lt-hora').textContent = rotuloHora(k, area);
-    $('#lt-valor').textContent = pico.mm >= 0.1 ? `${cls.rotulo} · até ${formatarMm(pico.mm).replace(',0 ', ' ')}/h` : 'Sem chuva por perto';
-    slider.setAttribute('aria-valuetext', `${rotuloHora(k, area)}: ${$('#lt-valor').textContent}`);
-    if (pico.mm >= LIMITE_FORTE && pico.ponto) {
-      grupoChuva.addLayer(L.marker([pico.ponto.lat, pico.ponto.lon], {
-        interactive: false, keyboard: false,
-        icon: L.divIcon({ className: 'etiqueta-mapa etiqueta-mapa--chuva', html: `${icones.nuvem('#1E40AF', 14)}${pico.mm >= 50 ? 'Chuva muito forte' : 'Chuva forte'}`, iconSize: null }),
-      }));
-    }
+    mapa.etiquetaChuva(pico.mm >= LIMITE_FORTE ? pico.ponto : null,
+      `${icones.nuvem('#1E40AF', 14)}${pico.mm >= 50 ? 'Chuva muito forte' : 'Chuva forte'}`);
   }
-  function pararAnimacao() {
-    clearInterval(animacao); animacao = null;
-    botaoTocar.setAttribute('aria-pressed', 'false');
-    botaoTocar.setAttribute('aria-label', 'Animar a chuva das próximas horas');
-  }
-  function tocar() {
-    if (animacao) { pararAnimacao(); return; }
-    // afasta o mapa para ver a chuva se movendo pela região (como no Windy)
-    if (mapa.getZoom() > 13) { seguir = false; mapa.flyTo(mapa.getCenter(), 13, { duration: semMovimento() ? 0 : 0.8 }); }
-    botaoTocar.setAttribute('aria-pressed', 'true');
-    botaoTocar.setAttribute('aria-label', 'Pausar a animação da chuva');
-    animacao = setInterval(() => mostrarQuadro((quadro + 1) % (Number(slider.max) + 1)), 800);
-  }
-  botaoTocar.addEventListener('click', tocar);
-  slider.addEventListener('input', () => { pararAnimacao(); mostrarQuadro(Number(slider.value)); });
+  $('#chip-hora-agora').addEventListener('click', () => mostrarQuadro(0));
   function desenharChuva(area) {
     if (!area || !camadaChuvaLigada) {
-      camadaChuva.remover(); grupoChuva.clearLayers(); pararAnimacao();
-      linhaTempo.hidden = true;
+      camadaChuva.remover(); mapa.etiquetaChuva(null);
+      chipHora.hidden = true;
       return;
     }
     camadaChuva.definir(area);
-    slider.max = String(area.horas.length - 1);
-    linhaTempo.hidden = false;
     mostrarQuadro(Math.min(quadro, area.horas.length - 1));
   }
   async function carregarChuva(pos) {
@@ -303,71 +250,12 @@ export function render(app, { estado, params = {} }) {
     } catch { /* a área é um extra: se falhar, o risco continua valendo */ }
   }
 
-  function iconePosicao(direcao, ativo) {
-    const cone = ativo && typeof direcao === 'number' && !Number.isNaN(direcao)
-      ? `<span class="cone" style="transform:rotate(${direcao}deg)"></span>` : '';
-    return L.divIcon({ className: 'ponto-gps' + (ativo ? '' : ' ponto-gps--parado'), html: `${cone}<span class="ponto"></span>`, iconSize: [28, 28], iconAnchor: [14, 14] });
-  }
-
-  function atualizarMarcador(pos, ativo = true) {
-    const ll = [pos.lat, pos.lon];
-    if (!marcador) {
-      circuloPrecisao = L.circle(ll, { radius: pos.precisao || 30, color: '#60A5FA', weight: 1, fillColor: '#3B82F6', fillOpacity: 0.12, interactive: false }).addTo(mapa);
-      marcador = L.marker(ll, { icon: iconePosicao(pos.direcao, ativo), keyboard: false, title: 'Você está aqui' }).addTo(mapa);
-    } else {
-      marcador.setLatLng(ll).setIcon(iconePosicao(pos.direcao, ativo));
-      circuloPrecisao.setLatLng(ll).setRadius(pos.precisao || 30);
-    }
-  }
-
-  let marcadorLocal = null, etiquetaUltima = null;
-  function mostrarLocal(local) {
-    if (marcadorLocal) { marcadorLocal.remove(); marcadorLocal = null; }
-    if (!local) return;
-    marcadorLocal = L.marker([local.lat, local.lon], {
-      keyboard: false, title: local.nome,
-      icon: L.divIcon({ className: 'pino-local', html: '<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43S2 29 2 17a15 15 0 0 1 30 0c0 12-15 26-15 26z" fill="#2563EB" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#fff"/></svg>', iconSize: [34, 44], iconAnchor: [17, 43] }),
-    }).addTo(mapa);
-  }
+  let marcador = false;
+  function atualizarMarcador(pos, ativo = true) { mapa.posicao(pos, ativo); marcador = true; }
+  function mostrarLocal(local) { mapa.local(local); }
   function etiquetarUltimaPosicao(pos) {
-    if (etiquetaUltima) { etiquetaUltima.remove(); etiquetaUltima = null; }
-    if (!pos) return;
-    etiquetaUltima = L.marker([pos.lat, pos.lon], {
-      interactive: false, keyboard: false,
-      icon: L.divIcon({ className: 'etiqueta-mapa etiqueta-mapa--ultima', html: `<span class="bolinha" style="background:#94A3B8"></span>Última posição · ${formatarHorario(new Date(pos.hora))}`, iconSize: null, iconAnchor: [0, 0] }),
-    }).addTo(mapa);
+    mapa.ultimaPosicao(pos, pos ? `Última posição · ${formatarHorario(new Date(pos.hora))}` : '');
   }
-
-  // ---------- Windy (visualização; o risco continua sendo calculado pelo SOSChuva) ----------
-  const folhaWindy = $('#windy'), quadroWindy = $('#windy-quadro');
-  let camadaWindy = 'rain';
-  function urlWindy() {
-    const p = estado.local || estado.posicao || SAO_PAULO;
-    const q = new URLSearchParams({
-      lat: p.lat.toFixed(3), lon: p.lon.toFixed(3), detailLat: p.lat.toFixed(3), detailLon: p.lon.toFixed(3),
-      zoom: '10', level: 'surface', overlay: camadaWindy, product: camadaWindy === 'radar' ? 'radar' : 'ecmwf',
-      menu: '', message: 'true', marker: 'true', calendar: 'now', pressure: '', type: 'map', location: 'coordinates',
-      detail: '', metricWind: 'km/h', metricTemp: '°C', radarRange: '-1',
-    });
-    return `https://embed.windy.com/embed2.html?${q}`;
-  }
-  function carregarWindy() {
-    quadroWindy.innerHTML = `<iframe title="Mapa do Windy: ${camadaWindy === 'radar' ? 'radar' : 'chuva'} perto de você" src="${urlWindy()}" loading="lazy" allow="fullscreen"></iframe>`;
-  }
-  function abrirWindy(abrir) {
-    mostrarComAnimacao(folhaWindy, abrir);
-    if (abrir) { carregarWindy(); $('#fechar-windy').focus({ preventScroll: true }); }
-    else { setTimeout(() => { quadroWindy.innerHTML = ''; }, 300); $('#abrir-windy').focus({ preventScroll: true }); }
-  }
-  $('#abrir-windy').addEventListener('click', () => abrirWindy(true));
-  $('#fechar-windy').addEventListener('click', () => abrirWindy(false));
-  folhaWindy.querySelectorAll('[data-windy]').forEach((b) => b.addEventListener('click', () => {
-    camadaWindy = b.dataset.windy;
-    folhaWindy.querySelectorAll('[data-windy]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    carregarWindy();
-  }));
-  const aoTeclarWindy = (e) => { if (e.key === 'Escape' && !folhaWindy.hidden) abrirWindy(false); };
-  document.addEventListener('keydown', aoTeclarWindy);
 
   // ---------- Painel inferior arrastável (começa recolhido) ----------
   const folha = $('.painel-inferior'), conteudo = $('#painel-conteudo'), alca = $('#alca-botao');
@@ -522,11 +410,17 @@ export function render(app, { estado, params = {} }) {
     $('#m-vol').textContent = `${formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ')} hoje`;
     alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}`;
     rotularAlca();
-    $('#horas').innerHTML = prox.map((h) => {
+    $('#horas').innerHTML = proximasHoras(previsao, 12).map((h, k) => {
       const c = classificarChuva(h.mm);
-      return `<li class="hora" data-nivel="${c.nivel}"><span class="h">${formatarHora(h.data)}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span></li>`;
+      const hora = k === 0 ? 'Agora' : formatarHora(h.data);
+      return `<li><button type="button" class="hora" data-k="${k}" data-nivel="${c.nivel}" aria-pressed="${k === quadro}" aria-label="${hora}: ${formatarMm(h.mm)}, chuva ${c.rotulo.toLowerCase()}. Ver no mapa"><span class="h">${hora}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span></button></li>`;
     }).join('');
   }
+
+  $('#horas').addEventListener('click', (e) => {
+    const b = e.target.closest('.hora');
+    if (b) mostrarQuadro(Number(b.dataset.k));
+  });
 
   // ---------- Simulação de cenários (demonstração) ----------
   let notificouSimulacao = false;
@@ -590,7 +484,7 @@ export function render(app, { estado, params = {} }) {
         estado.zona = zona;
         const risco = calcularRisco(previsaoAtual, zona);
         mostrarRisco(risco);
-        if (!estado.local) avaliarAlertas(risco);
+        if (!estado.local) { avaliarAlertas(risco); prepararVerificacaoEmSegundoPlano(pos, zona); }
       }
     }).catch(() => {
       zonasProntas = true; // sem zonas: o risco segue só pela chuva
@@ -608,7 +502,7 @@ export function render(app, { estado, params = {} }) {
       mostrarRisco(risco);
       horaPrevisao = previsao.recebidoEm;
       semInternet = simularSemSinal;
-      if (zonasProntas && !estado.local) avaliarAlertas(risco);
+      if (zonasProntas && !estado.local) { avaliarAlertas(risco); prepararVerificacaoEmSegundoPlano(pos, zona); }
     } catch (erro) {
       if (destruido) return;
       const salva = ultimaPrevisaoSalva();
@@ -647,7 +541,7 @@ export function render(app, { estado, params = {} }) {
     gravar('ultima-posicao', { lat: Math.round(pos.lat * 1000) / 1000, lon: Math.round(pos.lon * 1000) / 1000, hora: pos.hora || Date.now() });
     atualizarMarcador(pos, true);
     if (estado.local) { atualizarSinal(); return; }
-    if (seguir) mapa.setView([pos.lat, pos.lon], Math.max(mapa.getZoom(), 16), { animate: !document.documentElement.dataset.movimento && !matchMedia('(prefers-reduced-motion: reduce)').matches });
+    if (seguir) mapa.setView(pos.lat, pos.lon, Math.max(mapa.getZoom(), 16), { animar: !semMovimento() });
     if (!ultimoCarregado || distanciaM(ultimoCarregado, pos) > RECARREGAR_APOS_M) { carregarDados(pos); carregarChuva(pos); }
     else atualizarSinal();
   }
@@ -660,7 +554,7 @@ export function render(app, { estado, params = {} }) {
     if (estado.posicao) {
       atualizarMarcador(estado.posicao, false);
       if (!estado.local) {
-        mapa.setView([estado.posicao.lat, estado.posicao.lon], 16);
+        mapa.setView(estado.posicao.lat, estado.posicao.lon, 16, { animar: false });
         if (!ultimoCarregado) { carregarDados(estado.posicao); if (!simularSemSinal) carregarChuva(estado.posicao); }
       }
       return true;
@@ -686,7 +580,8 @@ export function render(app, { estado, params = {} }) {
     if (local) {
       $('#vendo-texto').textContent = `Vendo: ${local.nome}`;
       mostrarLocal(local);
-      mapa.setView([local.lat, local.lon], 15);
+      const zoomPorTipo = { state: 7, city: 12, county: 12, district: 14, locality: 14 };
+      mapa.setView(local.lat, local.lon, zoomPorTipo[local.tipo] || 16, { animar: !semMovimento() });
       ultimoCarregado = null;
       carregarDados(local);
       carregarChuva(local);
@@ -722,10 +617,77 @@ export function render(app, { estado, params = {} }) {
     if (estado.posicao && !estado.local) aoMudarPosicao(estado.posicao);
     pararGps = acompanharPosicao(aoMudarPosicao, aoErrarGps);
   } else if (!estado.local) {
-    mostrarAviso('Localização desligada', 'Você desligou o uso da localização na tela de Acessibilidade e dados.',
-      '<a class="link-acao" href="#/busca">Buscar um bairro</a>');
+    semGps = true;
+    avisoLocalDesligada();
     atualizarSinal();
   }
+
+  // ---------- Pop-up: sem acesso à localização ----------
+  function avisoLocalDesligada() {
+    mostrarAviso('Localização desligada', 'Sem ela, não dá para saber se você está numa zona de alagamento.',
+      '<a class="link-acao" href="#/busca">Buscar um bairro</a>');
+  }
+  const modalLocal = $('#modal-local');
+  function abrirModalLocal(abrir) {
+    mostrarComAnimacao(modalLocal, abrir);
+    if (abrir) { esconderCarregando(); setTimeout(() => $('#modal-permitir').focus({ preventScroll: true }), 50); }
+  }
+  // Ao abrir o app com a localização desligada, pergunta uma vez por visita
+  let jaPerguntou = false;
+  try { jaPerguntou = sessionStorage.getItem('soschuva.perguntou-local') === '1'; } catch { /* ignora */ }
+  if (simularSemLocal || (!usarGps && !estado.local && !simularSemSinal && !cenario && !jaPerguntou)) {
+    try { sessionStorage.setItem('soschuva.perguntou-local', '1'); } catch { /* ignora */ }
+    abrirModalLocal(true);
+  }
+  $('#modal-permitir').addEventListener('click', () => {
+    abrirModalLocal(false);
+    if (simularSemLocal) { location.hash = '#/inicio'; return; }
+    usarGps = true;
+    gravar('usar-gps', true);
+    semGps = false;
+    status('Procurando o GPS…', '#94A3B8');
+    telaCarregando.hidden = false; telaCarregando.classList.remove('saindo');
+    textoCarregando('Procurando sua localização…');
+    pararGps = acompanharPosicao(aoMudarPosicao, aoErrarGps);
+  });
+  $('#modal-agora-nao').addEventListener('click', () => {
+    abrirModalLocal(false);
+    if (simularSemLocal) { location.hash = '#/inicio'; return; }
+    location.hash = '#/busca';
+  });
+  modalLocal.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $('#modal-agora-nao').click();
+    if (e.key === 'Tab') { // mantém o foco dentro do pop-up
+      const foco = [$('#modal-permitir'), $('#modal-agora-nao')];
+      const i = foco.indexOf(document.activeElement);
+      e.preventDefault(); foco[(i + (e.shiftKey ? -1 : 1) + foco.length) % foco.length].focus();
+    }
+  });
+
+  // ---------- Botão de demonstração (escondido; ligado em Acessibilidade e dados) ----------
+  const botaoDemo = $('#botao-demo'), painelDemo = $('#painel-demo');
+  if (botaoDemo) {
+    botaoDemo.addEventListener('click', () => {
+      const abrir = painelDemo.hidden || painelDemo.classList.contains('fechando');
+      mostrarComAnimacao(painelDemo, abrir);
+      botaoDemo.setAttribute('aria-expanded', String(abrir));
+    });
+    $('#demo-notificacao').addEventListener('click', () => {
+      mostrarComAnimacao(painelDemo, false);
+      botaoDemo.setAttribute('aria-expanded', 'false');
+      setTimeout(() => testarNotificacao('alto'), 400);
+    });
+  }
+
+  // ---------- Confere o risco de novo a cada 30 min enquanto o app está aberto ----------
+  const repeticao = setInterval(() => {
+    if (simularSemSinal || cenario) return;
+    const ponto = estado.local || estado.posicao;
+    if (!ponto) return;
+    ultimoCarregado = null;
+    carregarDados(ponto);
+    carregarChuva(ponto);
+  }, INTERVALO_MIN * 60 * 1000);
 
   function aoVoltarInternet() {
     if (simularSemSinal) return;
@@ -743,11 +705,11 @@ export function render(app, { estado, params = {} }) {
     if (usarGps) { pararGps(); pararGps = acompanharPosicao(aoMudarPosicao, aoErrarGps); }
   });
 
-  mapa.on('dragstart', () => { seguir = false; });
+  mapa.aoArrastar(() => { seguir = false; });
   $('#centralizar').addEventListener('click', () => {
     seguir = true;
     const alvo = estado.local || estado.posicao;
-    if (alvo) mapa.setView([alvo.lat, alvo.lon], 16);
+    if (alvo) mapa.setView(alvo.lat, alvo.lon, 16, { animar: !semMovimento() });
   });
 
   // ---------- Camadas ----------
@@ -766,7 +728,7 @@ export function render(app, { estado, params = {} }) {
   $('#camada-zonas').addEventListener('change', (e) => {
     camadaZonasLigada = e.target.checked;
     if (camadaZonasLigada && ultimasZonas) desenharZonas(ultimasZonas, estado.posicao);
-    else grupoZonas.clearLayers();
+    else mapa.zonas([], null);
   });
 
   // ---------- Menu ----------
@@ -783,20 +745,19 @@ export function render(app, { estado, params = {} }) {
   document.addEventListener('keydown', aoTeclar);
 
 
-  // Leaflet precisa recalcular o tamanho depois que a tela entra no DOM
-  requestAnimationFrame(() => mapa.invalidateSize());
+  // O mapa precisa recalcular o tamanho depois que a tela entra no DOM
+  requestAnimationFrame(() => mapa.redimensionar());
 
   return () => {
     destruido = true;
     clearTimeout(limiteCarregando);
-    clearInterval(animacao);
+    clearInterval(repeticao);
     clearTimeout(reservaSimulacao);
     observador.disconnect();
     pararGps();
     window.removeEventListener('online', aoVoltarInternet);
     window.removeEventListener('offline', aoPerderInternet);
     document.removeEventListener('keydown', aoTeclar);
-    document.removeEventListener('keydown', aoTeclarWindy);
-    mapa.remove();
+    mapa.remover();
   };
 }

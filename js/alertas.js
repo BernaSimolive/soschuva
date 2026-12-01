@@ -5,7 +5,6 @@
 // - Aviso garantido com tudo fechado exige um servidor de Web Push (versão final).
 import { ler, gravar } from './store.js';
 import { formatarHora } from './previsao.js';
-import { mostrarBanner } from './banner.js';
 
 export const INTERVALO_MIN = 30;
 const CONFIG_SW = './__soschuva-config.json';
@@ -36,9 +35,17 @@ function registrar(item) {
   gravar('alertas-historico', lista);
 }
 
-async function mostrarNotificacao(titulo, texto, destino) {
+// Notificação do próprio aparelho (central de notificações do celular), enviada pelo service worker.
+async function mostrarNotificacao(titulo, texto, destino, { nivel = 'alto' } = {}) {
   if (estadoPermissao() !== 'granted') return false;
-  const opcoes = { body: texto, icon: 'img/icone-192.png', badge: 'img/icone-192.png', tag: 'soschuva', data: { destino } };
+  const opcoes = {
+    body: texto, icon: 'img/icone-maskable-192.png', badge: 'img/icone-192.png',
+    tag: `soschuva-${Date.now()}`, renotify: true, timestamp: Date.now(),
+    vibrate: nivel === 'alto' ? [220, 120, 220, 120, 400] : [200, 100, 200],
+    requireInteraction: nivel === 'alto',
+    actions: [{ action: 'abrir', title: nivel === 'alto' ? 'O que fazer agora' : 'Ver previsão' }],
+    data: { destino },
+  };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) { await reg.showNotification(titulo, opcoes); return true; }
@@ -52,15 +59,21 @@ async function mostrarNotificacao(titulo, texto, destino) {
 
 const nivelDoAviso = (titulo) => (/ALTO/.test(titulo) ? 'alto' : /MÉDIO|forte/i.test(titulo) ? 'medio' : 'baixo');
 
-/** Notificação de teste: aviso animado na tela + notificação do celular (se permitida). */
-export function testarNotificacao(nivel = 'alto') {
+/**
+ * Notificação de teste no próprio celular. Pede a permissão se ainda não foi dada.
+ * @returns 'enviada' | 'negada' | 'sem-suporte' | 'erro'
+ */
+export async function testarNotificacao(nivel = 'alto') {
   const exemplos = {
     alto: ['Risco ALTO de alagamento', 'Chuva forte na sua zona entre 16h e 18h. Toque para ver o que fazer.', '#/o-que-fazer'],
     medio: ['Chuva forte se aproximando', 'Começa por volta das 16h perto de você.', '#/previsao'],
   };
   const [titulo, texto, destino] = exemplos[nivel] || exemplos.alto;
-  mostrarBanner({ titulo: `${titulo} (teste)`, texto, nivel, destino });
-  return mostrarNotificacao(`${titulo} (teste)`, texto, destino);
+  let st = estadoPermissao();
+  if (st === 'sem-suporte') return 'sem-suporte';
+  if (st === 'default') st = await pedirPermissao();
+  if (st !== 'granted') return 'negada';
+  return (await mostrarNotificacao(titulo, texto, destino, { nivel })) ? 'enviada' : 'erro';
 }
 
 /**
@@ -88,10 +101,7 @@ export async function avaliarAlertas(risco, agora = new Date()) {
   if (!aviso || anterior?.chave === aviso.chave) return null;
 
   registrar({ titulo: aviso.titulo, texto: aviso.texto, destino: aviso.destino, hora: agora.getTime() });
-  if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-    mostrarBanner({ titulo: aviso.titulo, texto: aviso.texto, nivel: nivelDoAviso(aviso.titulo), destino: aviso.destino });
-  }
-  await mostrarNotificacao(aviso.titulo, aviso.texto, aviso.destino);
+  await mostrarNotificacao(aviso.titulo, aviso.texto, aviso.destino, { nivel: nivelDoAviso(aviso.titulo) });
   return aviso;
 }
 
@@ -99,8 +109,7 @@ export async function avaliarAlertas(risco, agora = new Date()) {
 export function notificarSimulacao(risco) {
   if (!risco || risco.nivel === 'baixo') return Promise.resolve(false);
   const destino = risco.nivel === 'alto' ? '#/o-que-fazer' : '#/previsao';
-  mostrarBanner({ titulo: `${risco.titulo} (simulação)`, texto: risco.mensagem, nivel: risco.nivel, destino });
-  return mostrarNotificacao(`${risco.titulo} (simulação)`, risco.mensagem, destino);
+  return mostrarNotificacao(risco.titulo, risco.mensagem, destino, { nivel: risco.nivel });
 }
 
 /**

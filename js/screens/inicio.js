@@ -672,10 +672,14 @@ export function render(app, { estado, params = {} }) {
       mostrarComAnimacao(painelDemo, abrir);
       botaoDemo.setAttribute('aria-expanded', String(abrir));
     });
-    $('#demo-notificacao').addEventListener('click', () => {
-      mostrarComAnimacao(painelDemo, false);
-      botaoDemo.setAttribute('aria-expanded', 'false');
-      setTimeout(() => testarNotificacao('alto'), 400);
+    $('#demo-notificacao').addEventListener('click', async () => {
+      const r = await testarNotificacao('alto');
+      $('#demo-status').textContent = {
+        enviada: 'Enviada! Veja na barra de notificações.',
+        negada: 'Notificações bloqueadas: permita nas configurações.',
+        'sem-suporte': 'Este navegador não mostra notificações.',
+        erro: 'Não foi possível enviar agora.',
+      }[r];
     });
   }
 

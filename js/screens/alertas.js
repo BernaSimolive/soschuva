@@ -43,7 +43,7 @@ export function render(app) {
       </fieldset>
       <section class="cartao teste-aviso" aria-labelledby="t-teste">
         <h2 id="t-teste" class="titulo-secao">Testar o aviso</h2>
-        <p class="nota">Mostra o aviso animado aqui na tela e, se as notificações estiverem ativas, também no celular.</p>
+        <p class="nota">Envia uma notificação de exemplo para este celular, igual à que chega quando o risco sobe.</p>
         <div class="acoes-duplas">
           <button type="button" class="botao botao--primario botao--medio" id="testar-alto">Risco alto</button>
           <button type="button" class="botao botao--suave botao--medio" id="testar-medio">Chuva forte chegando</button>
@@ -75,8 +75,14 @@ export function render(app) {
     $('#antecedencia').disabled = !ativo;
     for (const nivel of ['alto', 'medio']) {
     $(`#testar-${nivel}`).addEventListener('click', async () => {
-      const ok = await testarNotificacao(nivel);
-      $('#testar-status').textContent = ok ? 'Aviso enviado também para as notificações do celular.' : 'Aviso mostrado na tela. Ative as notificações para receber no celular.';
+      const r = await testarNotificacao(nivel);
+      $('#testar-status').textContent = {
+        enviada: 'Notificação enviada. Confira na barra de notificações do celular.',
+        negada: 'As notificações estão bloqueadas. Permita nas configurações do navegador ou do app.',
+        'sem-suporte': 'Este navegador não mostra notificações. No iPhone, adicione o SOSChuva à tela de início.',
+        erro: 'Não foi possível enviar agora. Tente de novo.',
+      }[r];
+      desenharPermissao();
     });
   }
   (async () => {
@@ -108,8 +114,14 @@ export function render(app) {
 
   for (const nivel of ['alto', 'medio']) {
     $(`#testar-${nivel}`).addEventListener('click', async () => {
-      const ok = await testarNotificacao(nivel);
-      $('#testar-status').textContent = ok ? 'Aviso enviado também para as notificações do celular.' : 'Aviso mostrado na tela. Ative as notificações para receber no celular.';
+      const r = await testarNotificacao(nivel);
+      $('#testar-status').textContent = {
+        enviada: 'Notificação enviada. Confira na barra de notificações do celular.',
+        negada: 'As notificações estão bloqueadas. Permita nas configurações do navegador ou do app.',
+        'sem-suporte': 'Este navegador não mostra notificações. No iPhone, adicione o SOSChuva à tela de início.',
+        erro: 'Não foi possível enviar agora. Tente de novo.',
+      }[r];
+      desenharPermissao();
     });
   }
   (async () => {

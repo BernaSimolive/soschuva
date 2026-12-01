@@ -3,7 +3,7 @@ import { icones } from '../icones.js';
 import { acompanharPosicao } from '../localizacao.js';
 import {
   buscarPrevisao, ultimaPrevisaoSalva, classificarChuva, proximasHoras, horasDeHoje,
-  formatarMm, formatarHora, formatarHorario,
+  formatarMm, formatarHora, formatarHorario, quandoChove,
 } from '../previsao.js';
 import { carregarZonas, situacaoNaZona, RAIO_ZONA_M } from '../zonas.js';
 import { calcularRisco } from '../risco.js';
@@ -405,10 +405,10 @@ export function render(app, { estado, params = {} }) {
     $('#r-vol').textContent = formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ');
     $('#r-vol-nota').textContent = dia.chance != null ? `chance máx. ${dia.chance}%` : '';
     $('#m-temp').textContent = `${Math.round(previsao.atual.temp)}°`;
-    $('#m-int').textContent = pico > 0 ? `${cls.rotulo} · até ${formatarMm(pico).replace(',0 ', ' ')}/h` : cls.rotulo;
+    $('#m-int').textContent = cls.rotulo; // só a intensidade; os milímetros ficam no painel aberto
     $('#m-int').dataset.nivel = cls.nivel;
-    $('#m-vol').textContent = `${formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ')} hoje`;
-    alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}`;
+    $('#m-vol').textContent = quandoChove(previsao).texto;
+    alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}, ${quandoChove(previsao).texto.toLowerCase()}`;
     rotularAlca();
     $('#horas').innerHTML = proximasHoras(previsao, 12).map((h, k) => {
       const c = classificarChuva(h.mm);

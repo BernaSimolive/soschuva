@@ -176,3 +176,24 @@ export function organizarMetNo(json, recebidoEm = Date.now()) {
     dias,
   };
 }
+
+/**
+ * Quando chove: se já está chovendo, até que horas; senão, a próxima hora com chuva.
+ * Olha as próximas 24 h. Retorna { texto, chovendo }.
+ */
+export function quandoChove(previsao, agora = new Date()) {
+  const LIMIAR = 0.2; // mm/h — abaixo disso não conta como chuva
+  const horas = proximasHoras(previsao, 24, agora);
+  if (!horas.length) return { texto: '–', chovendo: false };
+  const hoje = agora.toDateString();
+  const quando = (d) => (d.toDateString() === hoje ? `às ${formatarHora(d)}` : `amanhã às ${formatarHora(d)}`);
+  if (horas[0].mm >= LIMIAR) {
+    const fim = horas.findIndex((h) => h.mm < LIMIAR);
+    if (fim === -1) return { texto: 'Chuva o dia todo', chovendo: true };
+    const d = horas[fim].data;
+    return { texto: `Chove até ${d.toDateString() === hoje ? '' : 'amanhã às '}${formatarHora(d)}`, chovendo: true };
+  }
+  const prox = horas.find((h) => h.mm >= LIMIAR);
+  if (!prox) return { texto: 'Sem chuva em 24 h', chovendo: false };
+  return { texto: `Chuva ${quando(prox.data)}`, chovendo: false };
+}

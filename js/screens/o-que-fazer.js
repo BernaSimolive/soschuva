@@ -34,7 +34,7 @@ const cores = { alto: ['aviso--alto', '#991B1B'], medio: ['aviso--medio', '#9240
 
 export function render(app, { estado }) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--o-que-fazer">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar para o mapa">${icones.voltar()}</a>
       <div><h1>O que fazer</h1><p class="subtitulo">Antes, durante e depois do temporal</p></div>

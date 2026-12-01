@@ -803,3 +803,58 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 
 /* barra recolhida: o texto de quando chove encolhe com reticências em vez de sair da tela */
 .resumo-mini #m-vol { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* =========================================================
+   Telas de conteúdo responsivas (tablet e computador)
+   Mobile first: uma coluna até 767 px. Daí para cima a moldura
+   acompanha a janela (fluida, com limite para não esticar demais)
+   e os cartões se organizam em colunas. A ordem do HTML não muda,
+   então leitor de tela e Tab seguem a mesma sequência visual.
+   ========================================================= */
+@media (min-width: 768px) {
+  .tela:not(.tela--mapa) { max-width: min(880px, calc(100% - 48px)); }
+  .tela:not(.tela--mapa) .cabecalho { padding: 20px 28px 12px 20px; }
+  .tela:not(.tela--mapa) .conteudo--compacto { padding: 4px 28px 32px; gap: 16px; }
+  .tela:not(.tela--mapa) .abas-externas { padding: 0 28px 12px; }
+  .tela--previsao .abas { max-width: 520px; }
+  /* textos corridos com largura de leitura confortável (≈ 70 caracteres) */
+  .tela:not(.tela--mapa) p, .tela:not(.tela--mapa) li { max-width: 72ch; }
+
+  /* grade de duas colunas; cada tela diz o que ocupa a largura toda */
+  .tela--previsao .conteudo--compacto, .tela--o-que-fazer .conteudo--compacto,
+  .tela--alertas .conteudo--compacto, .tela--acessibilidade .conteudo--compacto {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+  }
+  .tela--previsao .conteudo--compacto > :is(.aviso, .resumo, .rodape-fontes, [aria-labelledby="t-grafico"], [aria-labelledby="t-tabela"], [aria-labelledby="t-escala"]),
+  .tela--o-que-fazer .conteudo--compacto > :is(.risco-agora, .caixa-sms),
+  .tela--alertas .conteudo--compacto > :is(.caixa-sms),
+  .tela--acessibilidade .conteudo--compacto > :is(.previa, .aviso-final, .rodape-fontes, .opcao-demo) { grid-column: 1 / -1; }
+
+  /* busca e privacidade: tarefa única e texto longo → uma coluna centralizada, sem esticar */
+  .tela--busca .conteudo--compacto, .tela--privacidade .conteudo--compacto { width: 100%; max-width: 680px; margin: 0 auto; }
+
+  /* permissão: ilustração e chamada à esquerda, detalhes e consentimento à direita */
+  .tela--permissao { max-width: min(960px, calc(100% - 48px)); }
+  .tela--permissao .conteudo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; row-gap: 16px; padding: 24px 40px 0; align-content: center; }
+  .tela--permissao .conteudo > :nth-child(1) { grid-column: 1; grid-row: 1; align-self: end; }
+  .tela--permissao .conteudo > :nth-child(2) { grid-column: 1; grid-row: 2 / span 3; }
+  .tela--permissao .conteudo > :is(.cartao--vidro, .consentimento, #erro-gps) { grid-column: 2; }
+  .tela--permissao .conteudo > .cartao--vidro { grid-row: 1 / span 2; align-self: end; }
+  .tela--permissao .acoes { width: 50%; margin-left: auto; padding: 16px 40px 32px 20px; }
+}
+
+@media (min-width: 1200px) {
+  .tela:not(.tela--mapa) { max-width: min(1160px, calc(100% - 64px)); }
+  .tela:not(.tela--mapa) .conteudo--compacto { padding: 4px 36px 36px; gap: 20px; }
+  .tela:not(.tela--mapa) .cabecalho { padding: 24px 36px 12px 28px; }
+  .tela:not(.tela--mapa) .abas-externas { padding: 0 36px 12px; }
+  /* previsão em três colunas: vento, chance e escala lado a lado */
+  .tela--previsao .conteudo--compacto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tela--previsao .conteudo--compacto > [aria-labelledby="t-escala"] { grid-column: auto; }
+  .tela--previsao .conteudo--compacto > [aria-labelledby="t-semana"] { grid-column: span 2; }
+  .tela--previsao .resumo { gap: 16px; }
+}
+/* sem o cartão de vento, a chance de chuva ocupa a linha toda em vez de ficar sozinha num canto */
+@media (min-width: 768px) {
+  .tela--previsao .conteudo--compacto:not(:has(.vento-cartao)) > [aria-labelledby="t-chance"]:not(:has(~ [aria-labelledby="t-semana"])) { grid-column: 1 / -1; }
+}

@@ -21,7 +21,7 @@ function quando(ms) {
 
 export function render(app) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--alertas">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar para o mapa">${icones.voltar()}</a>
       <div><h1>Alertas</h1><p class="subtitulo">Escolha quando o SOSChuva deve avisar você</p></div>

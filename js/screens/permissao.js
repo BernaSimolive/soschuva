@@ -5,7 +5,7 @@ import { pedirPosicao } from '../localizacao.js';
 
 export function render(app, { estado, irPara }) {
   app.innerHTML = `
-  <div class="tela tela--ceu">
+  <div class="tela tela--ceu tela--permissao">
     <header class="cabecalho-topo">
       <span class="marca">${icones.nuvem()}SOSChuva</span>
       <span class="passo">Passo 1 de 2</span>

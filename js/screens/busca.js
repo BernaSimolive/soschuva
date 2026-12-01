@@ -16,7 +16,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 export function render(app, { estado, irPara }) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--busca">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar">${icones.voltar()}</a>
       <div><h1>Buscar local</h1><p class="subtitulo">Veja o risco de chuva em outro lugar</p></div>

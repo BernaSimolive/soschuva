@@ -21,7 +21,7 @@ function maxChance(horas) {
 
 export function render(app, { estado }) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--previsao">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar para o mapa">${icones.voltar()}</a>
       <div>

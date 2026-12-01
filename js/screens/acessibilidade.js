@@ -13,7 +13,7 @@ const FONTES = [
 
 export function render(app, { estado, aplicarPreferencias, irPara }) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--acessibilidade">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/inicio" data-voltar aria-label="Voltar para o mapa">${icones.voltar()}</a>
       <div><h1>Acessibilidade e dados</h1><p class="subtitulo">Leitura, privacidade e de onde vêm as informações</p></div>

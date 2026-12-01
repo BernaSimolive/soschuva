@@ -3,7 +3,7 @@ import { icones } from '../icones.js';
 
 export function render(app) {
   app.innerHTML = `
-  <div class="tela">
+  <div class="tela tela--privacidade">
     <header class="cabecalho">
       <a class="botao-redondo" href="#/permissao" data-voltar aria-label="Voltar">${icones.voltar()}</a>
       <div>

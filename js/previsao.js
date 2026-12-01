@@ -23,8 +23,8 @@ function montarUrl(lat, lon) {
   const p = new URLSearchParams({
     latitude: lat.toFixed(4),
     longitude: lon.toFixed(4),
-    current: 'temperature_2m,precipitation',
-    hourly: 'temperature_2m,precipitation,precipitation_probability',
+    current: 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+    hourly: 'temperature_2m,precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
     daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max',
     timezone: 'America/Sao_Paulo',
     forecast_days: '7',
@@ -40,6 +40,7 @@ export function organizar(json, recebidoEm = Date.now()) {
     temp: h.temperature_2m[i],
     mm: h.precipitation[i] ?? 0,
     chance: h.precipitation_probability?.[i] ?? null,
+    vento: h.wind_speed_10m?.[i] ?? null, direcao: h.wind_direction_10m?.[i] ?? null, rajada: h.wind_gusts_10m?.[i] ?? null,
   }));
   const d = json.daily;
   const dias = d.time.map((t, i) => ({
@@ -51,7 +52,12 @@ export function organizar(json, recebidoEm = Date.now()) {
   }));
   return {
     recebidoEm,
-    atual: { temp: json.current?.temperature_2m ?? horas[0]?.temp, mm: json.current?.precipitation ?? 0 },
+    atual: {
+      temp: json.current?.temperature_2m ?? horas[0]?.temp, mm: json.current?.precipitation ?? 0,
+      vento: json.current?.wind_speed_10m ?? horas[0]?.vento ?? null,
+      direcao: json.current?.wind_direction_10m ?? horas[0]?.direcao ?? null,
+      rajada: json.current?.wind_gusts_10m ?? horas[0]?.rajada ?? null,
+    },
     horas,
     dias,
   };
@@ -147,14 +153,18 @@ export function organizarMetNo(json, recebidoEm = Date.now()) {
     const { time, data } = serie[i];
     const inicio = new Date(time);
     const temp = data.instant.details.air_temperature;
+    const det = data.instant.details;
+    const vento = det.wind_speed != null ? det.wind_speed * 3.6 : null;
+    const direcao = det.wind_from_direction ?? null;
+    const rajada = det.wind_speed_of_gust != null ? det.wind_speed_of_gust * 3.6 : null;
     if (data.next_1_hours) {
-      horas.push({ data: inicio, temp, mm: data.next_1_hours.details?.precipitation_amount ?? 0, chance: data.next_1_hours.details?.probability_of_precipitation ?? null });
+      horas.push({ data: inicio, temp, mm: data.next_1_hours.details?.precipitation_amount ?? 0, chance: data.next_1_hours.details?.probability_of_precipitation ?? null, vento, direcao, rajada });
     } else if (data.next_6_hours) {
       // Passo de 6 h: divide a chuva igualmente e interpola a temperatura até o próximo ponto
       const prox = serie[i + 1]?.data.instant.details.air_temperature ?? temp;
       const mm6 = data.next_6_hours.details?.precipitation_amount ?? 0;
       for (let k = 0; k < 6; k++) {
-        horas.push({ data: new Date(inicio.getTime() + k * 3600000), temp: temp + (prox - temp) * (k / 6), mm: mm6 / 6, chance: null });
+        horas.push({ data: new Date(inicio.getTime() + k * 3600000), temp: temp + (prox - temp) * (k / 6), mm: mm6 / 6, chance: null, vento, direcao, rajada });
       }
     }
   }
@@ -171,7 +181,7 @@ export function organizarMetNo(json, recebidoEm = Date.now()) {
   });
   return {
     recebidoEm,
-    atual: { temp: horas[0]?.temp, mm: horas[0]?.mm ?? 0 },
+    atual: { temp: horas[0]?.temp, mm: horas[0]?.mm ?? 0, vento: horas[0]?.vento ?? null, direcao: horas[0]?.direcao ?? null, rajada: horas[0]?.rajada ?? null },
     horas,
     dias,
   };
@@ -191,9 +201,26 @@ export function quandoChove(previsao, agora = new Date()) {
     const fim = horas.findIndex((h) => h.mm < LIMIAR);
     if (fim === -1) return { texto: 'Chuva o dia todo', chovendo: true };
     const d = horas[fim].data;
-    return { texto: `Chove até ${d.toDateString() === hoje ? '' : 'amanhã às '}${formatarHora(d)}`, chovendo: true };
+    return { texto: `Chove até ${formatarHora(d)}${d.toDateString() === hoje ? '' : ' amanhã'}`, chovendo: true };
   }
   const prox = horas.find((h) => h.mm >= LIMIAR);
   if (!prox) return { texto: 'Sem chuva em 24 h', chovendo: false };
   return { texto: `Chuva ${quando(prox.data)}`, chovendo: false };
+}
+
+const PONTOS = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
+/** Direção de onde o vento vem, por extenso ("do sudeste"). */
+export function direcaoDoVento(graus) {
+  if (graus == null) return '';
+  const p = PONTOS[Math.round(((graus % 360) + 360) % 360 / 45) % 8];
+  return `do ${p}`;
+}
+
+/** Escala de Beaufort simplificada, em palavras do dia a dia. */
+export function classificarVento(kmh) {
+  if (kmh == null) return { rotulo: '–', nivel: 'sem' };
+  if (kmh < 12) return { rotulo: 'Fraco', nivel: 'fraco' };
+  if (kmh < 29) return { rotulo: 'Moderado', nivel: 'moderado' };
+  if (kmh < 50) return { rotulo: 'Forte', nivel: 'forte' };
+  return { rotulo: 'Muito forte', nivel: 'muito-forte' };
 }

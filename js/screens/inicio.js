@@ -3,12 +3,13 @@ import { icones } from '../icones.js';
 import { acompanharPosicao } from '../localizacao.js';
 import {
   buscarPrevisao, ultimaPrevisaoSalva, classificarChuva, proximasHoras, horasDeHoje,
-  formatarMm, formatarHora, formatarHorario, quandoChove,
+  formatarMm, formatarHora, formatarHorario, quandoChove, classificarVento, direcaoDoVento,
 } from '../previsao.js';
 import { carregarZonas, situacaoNaZona, RAIO_ZONA_M } from '../zonas.js';
 import { calcularRisco } from '../risco.js';
 import { buscarAreaDeChuva, LIMITE_FORTE, picoDoQuadro } from '../chuva-area.js';
 import { criarCamadaChuva, GRADIENTE_LEGENDA } from '../camada-chuva.js';
+import { criarCamadaVento } from '../camada-vento.js';
 import { ler, gravar } from '../store.js';
 import { avaliarAlertas } from '../alertas.js';
 import { criarMapa } from '../mapa.js';
@@ -91,7 +92,9 @@ export function render(app, { estado, params = {} }) {
         <input type="checkbox" role="switch" id="camada-zonas" checked></label>
       <label class="interruptor interruptor--azul"><span><span class="amostra amostra--chuva"></span>Chuva · próximas 12 h</span>
         <input type="checkbox" role="switch" id="camada-chuva" checked></label>
-      <p class="painel-fonte">Zonas: cursos d'água do OpenStreetMap · Chuva: Open-Meteo</p>
+      <label class="interruptor interruptor--cinza"><span><span class="amostra amostra--vento" aria-hidden="true"></span>Vento · partículas</span>
+        <input type="checkbox" role="switch" id="camada-vento" ${ler('camada-vento', false) ? 'checked' : ''}></label>
+      <p class="painel-fonte">Zonas: cursos d'água do OpenStreetMap · Chuva e vento: Open-Meteo</p>
     </div>
 
     <div id="chip-hora" class="chip-hora" hidden>
@@ -119,6 +122,7 @@ export function render(app, { estado, params = {} }) {
         <div class="bloco" id="bloco-int"><span class="rotulo">Intensidade</span><strong id="r-int" class="valor valor--menor">–</strong><span id="r-int-nota" class="nota">escala INMET</span></div>
         <div class="bloco"><span class="rotulo">Volume hoje</span><strong id="r-vol" class="valor">–</strong><span id="r-vol-nota" class="nota">&nbsp;</span></div>
       </div>
+      <p class="linha-vento" id="r-vento" hidden></p>
       <div class="titulo-linha"><h2 class="titulo-secao">Próximas horas</h2><span class="dica">toque para ver no mapa</span></div>
       <ol class="horas horas--rolagem" id="horas" aria-label="Chuva nas próximas 12 horas. Toque numa hora para ver a chuva no mapa"></ol>
       <div class="legenda-chuva" aria-hidden="true"><span>fraca</span><span class="lt-barra" style="background:${GRADIENTE_LEGENDA}"></span><span>muito forte</span></div>
@@ -217,14 +221,18 @@ export function render(app, { estado, params = {} }) {
   let ultimaArea = null;
   let quadro = 0;
   const camadaChuva = criarCamadaChuva(mapa);
+  const camadaVento = criarCamadaVento(mapa, $('#mapa'), { semMovimento });
+  let ventoLigado = ler('camada-vento', false) === true;
+  camadaVento.ligar(ventoLigado);
   const chipHora = $('#chip-hora');
   function mostrarQuadro(k) {
     const area = ultimaArea;
     quadro = k;
+    camadaVento.quadro(k);
     // destaca a hora escolhida no painel
     app.querySelectorAll('#horas .hora').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.k) === k)));
-    chipHora.hidden = k === 0 || !area || !camadaChuvaLigada;
-    if (area) $('#chip-hora-texto').textContent = `Chuva no mapa às ${formatarHora(area.horas[k])}`;
+    chipHora.hidden = k === 0 || !area || (!camadaChuvaLigada && !ventoLigado);
+    if (area) $('#chip-hora-texto').textContent = `${camadaChuvaLigada ? 'Chuva' : 'Vento'} no mapa às ${formatarHora(area.horas[k])}`;
     if (!area || !camadaChuvaLigada) return;
     camadaChuva.desenhar(k);
     const pico = picoDoQuadro(area, k);
@@ -233,6 +241,7 @@ export function render(app, { estado, params = {} }) {
   }
   $('#chip-hora-agora').addEventListener('click', () => mostrarQuadro(0));
   function desenharChuva(area) {
+    camadaVento.definir(area);
     if (!area || !camadaChuvaLigada) {
       camadaChuva.remover(); mapa.etiquetaChuva(null);
       chipHora.hidden = true;
@@ -408,6 +417,12 @@ export function render(app, { estado, params = {} }) {
     $('#m-int').textContent = cls.rotulo; // só a intensidade; os milímetros ficam no painel aberto
     $('#m-int').dataset.nivel = cls.nivel;
     $('#m-vol').textContent = quandoChove(previsao).texto;
+    const a = previsao.atual;
+    const linhaVento = $('#r-vento');
+    linhaVento.hidden = a.vento == null;
+    if (a.vento != null) {
+      linhaVento.innerHTML = `<span class="ic-vento" aria-hidden="true">≋</span><span><strong>Vento ${classificarVento(a.vento).rotulo.toLowerCase()}</strong> · ${Math.round(a.vento)} km/h ${direcaoDoVento(a.direcao)}${a.rajada != null ? ` · rajadas até ${Math.round(a.rajada)} km/h` : ''}</span>`;
+    }
     alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}, ${quandoChove(previsao).texto.toLowerCase()}`;
     rotularAlca();
     $('#horas').innerHTML = proximasHoras(previsao, 12).map((h, k) => {
@@ -725,6 +740,12 @@ export function render(app, { estado, params = {} }) {
     camadaChuvaLigada = e.target.checked;
     desenharChuva(ultimaArea);
   });
+  $('#camada-vento').addEventListener('change', (e) => {
+    ventoLigado = e.target.checked;
+    gravar('camada-vento', ventoLigado);
+    camadaVento.ligar(ventoLigado);
+    mostrarQuadro(quadro);
+  });
   $('#camada-zonas').addEventListener('change', (e) => {
     camadaZonasLigada = e.target.checked;
     if (camadaZonasLigada && ultimasZonas) desenharZonas(ultimasZonas, estado.posicao);
@@ -751,6 +772,7 @@ export function render(app, { estado, params = {} }) {
   return () => {
     destruido = true;
     clearTimeout(limiteCarregando);
+    camadaVento.remover();
     clearInterval(repeticao);
     clearTimeout(reservaSimulacao);
     observador.disconnect();

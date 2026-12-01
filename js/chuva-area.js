@@ -30,7 +30,7 @@ export async function buscarAreaDeChuva(lat, lon, agora = new Date()) {
   const p = new URLSearchParams({
     latitude: grade.pontos.map((g) => g.lat.toFixed(3)).join(','),
     longitude: grade.pontos.map((g) => g.lon.toFixed(3)).join(','),
-    hourly: 'precipitation',
+    hourly: 'precipitation,wind_speed_10m,wind_direction_10m',
     timezone: 'America/Sao_Paulo',
     forecast_days: '2',
   });
@@ -54,7 +54,19 @@ export async function buscarAreaDeChuva(lat, lon, agora = new Date()) {
     const v = idx[k] >= 0 ? r.hourly.precipitation[idx[k]] : 0;
     return v ?? 0;
   }));
-  return { ...grade, horas, valores };
+  // vento de cada ponto em cada hora, como vetor (km/h para leste e para norte, sentido para onde sopra)
+  const vento = horas.map((_, k) => grade.pontos.map((_, n) => {
+    const r = json[n] || json[json.length - 1];
+    if (idx[k] < 0 || !r.hourly.wind_speed_10m) return { u: 0, v: 0 };
+    return vetorDoVento(r.hourly.wind_speed_10m[idx[k]] ?? 0, r.hourly.wind_direction_10m[idx[k]] ?? 0);
+  }));
+  return { ...grade, horas, valores, vento };
+}
+
+/** Converte velocidade + direção de onde vem (meteorológica) em vetor para onde sopra. */
+export function vetorDoVento(kmh, deOnde) {
+  const r = (deOnde * Math.PI) / 180;
+  return { u: -kmh * Math.sin(r), v: -kmh * Math.cos(r) };
 }
 
 /** Maior chuva (mm/h) de um quadro e onde ela está. */

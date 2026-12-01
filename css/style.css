@@ -776,3 +776,18 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 .resumo-mini > span { white-space: nowrap; } .resumo-mini .m-int { flex-shrink: 1; }
 .demo-status { font-size: 0.8125rem; color: var(--texto-secundario); padding: 0 8px; } .demo-status:empty { display: none; }
 .passos-liberar { margin: 6px 0 6px 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Vento: partículas sobre o mapa + linha no painel */
+.camada-vento { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.camada-vento[hidden] { display: none; }
+.amostra--vento { border-radius: 3px; background: repeating-linear-gradient(90deg, #475569 0 6px, transparent 6px 9px); height: 4px; margin-top: 5px; }
+.interruptor--cinza input:checked { background: #475569; }
+.linha-vento { display: flex; align-items: center; gap: 8px; margin: -2px 0 0; padding: 8px 12px; border-radius: 12px; background: #F1F5F9; font-size: 0.875rem; color: var(--texto-principal); }
+.linha-vento[hidden] { display: none; }
+.linha-vento .ic-vento { font-size: 1.125rem; color: #475569; line-height: 1; }
+.vento-cartao { display: flex; flex-direction: column; gap: 4px; }
+.vento-cartao p { margin: 0; }
+.resumo-mini .m-int { flex-shrink: 0; }
+.resumo-mini #m-vol { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.resumo-mini { gap: 8px; }
+@media (max-width: 400px) { .resumo-mini { font-size: 0.875rem; gap: 6px; padding: 0 24px 0 4px; } .resumo-mini .m-int { padding: 3px 7px; } }

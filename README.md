@@ -47,7 +47,7 @@ O GPS do navegador só funciona em `https` ou em `localhost`. A publicação é 
 | 8 | Sem sinal de GPS ou internet (mapa congelado e última previsão) | `#/inicio?simular=sem-sinal` |
 | 9 | Tablet deitado e computador (mapa + painel lateral, a partir de 1024 px) | `#/inicio` |
 
-Também fazem parte da tela 2: tela de carregamento, pop-up quando a localização está desligada, painel inferior arrastável (recolhido mostra temperatura, intensidade e "Chuva às 16h" / "Chove até 18h") e as **Próximas horas** como botões que mostram no mapa a chuva daquela hora. O mapa gira com dois dedos e a bússola volta ao norte.
+Também fazem parte da tela 2: tela de carregamento, pop-up quando a localização está desligada, painel inferior arrastável (recolhido mostra temperatura, intensidade e "Chuva às 16h" / "Chove até 18h") e as **Próximas horas** como botões que mostram no mapa a chuva daquela hora. O mapa gira com dois dedos e a bússola volta ao norte. A camada **Vento** (botão de camadas) mostra partículas animadas correndo na direção do vento, no estilo do Windy; com "reduzir movimento" ligado, viram setas paradas. O painel e a tela de previsão mostram velocidade, direção e rajadas.
 
 ## Regra de risco
 
@@ -63,7 +63,7 @@ Escala do INMET: fraca < 2,5 mm/h; moderada 2,5–10; forte 10–50; muito forte
 
 | Fonte | Para quê |
 |---|---|
-| **Open-Meteo** (Forecast) | Previsão hora a hora e diária: chuva, chance de chuva e temperatura. Também a grade 9 × 9 (~18 km) da "chuva ao redor" no mapa |
+| **Open-Meteo** (Forecast) | Previsão hora a hora e diária: chuva, chance de chuva, temperatura e vento (velocidade, direção e rajadas). Também a grade 9 × 9 (~18 km) da chuva e do vento ao redor no mapa |
 | **MET Norway** (api.met.no) | Previsão reserva quando a Open-Meteo não responde |
 | **OpenStreetMap via Overpass** | Rios e córregos (inclusive canalizados) num raio de 1,5 km; faixa de 80 m = zona de alagamento estimada |
 | **OpenFreeMap** + **MapLibre GL** | Mapa base vetorial no estilo minimalista do protótipo (reserva: blocos do OpenStreetMap) |
@@ -118,6 +118,7 @@ js/app.js                          rotas (#/tela) e troca de telas animada
 js/screens/*.js                    uma tela por arquivo
 js/mapa.js  js/mapa-base.js        mapa MapLibre e estilo minimalista
 js/camada-chuva.js  js/chuva-area.js   chuva ao redor (grade + desenho)
+js/camada-vento.js                 partículas de vento no mapa
 js/previsao.js  js/zonas.js  js/risco.js   previsão, zonas de alagamento e regra de risco
 js/alertas.js  js/banner.js        avisos dentro do app
 js/busca-local.js  js/localizacao.js  js/dados.js  js/store.js

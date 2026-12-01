@@ -1,7 +1,7 @@
 // Simulação de cenários de risco — só para demonstração do protótipo (vídeo/apresentação).
 // Gera previsão, zona e área de chuva fictícias em volta do ponto atual. Nada é salvo
 // e nenhuma notificação é registrada no histórico.
-import { montarGrade, HORAS } from './chuva-area.js';
+import { montarGrade, HORAS, vetorDoVento } from './chuva-area.js';
 
 export const CENARIOS = {
   'risco-alto': { rotulo: 'Risco alto', descricao: 'zona de alagamento + chuva forte' },
@@ -30,7 +30,8 @@ export function previsaoSimulada(cenario, agora = new Date()) {
     let mm = rel >= 0 && rel < perfil.length ? perfil[rel] : 0;
     if (i >= 48 && (i % 24) >= 15 && (i % 24) <= 17) mm = cenario === 'risco-baixo' ? 0.4 : 2.2; // pancadas nos outros dias
     const temp = 19 + 7 * Math.sin(((i % 24) - 9) / 24 * 2 * Math.PI) - (mm > 5 ? 3 : 0);
-    horas.push({ data, temp: Math.round(temp * 10) / 10, mm, chance: mm >= 10 ? 95 : mm >= 2.5 ? 80 : mm > 0 ? 55 : 15 });
+    const vento = Math.round(mm >= 10 ? 38 : mm >= 2.5 ? 24 : 11);
+    horas.push({ data, temp: Math.round(temp * 10) / 10, mm, chance: mm >= 10 ? 95 : mm >= 2.5 ? 80 : mm > 0 ? 55 : 15, vento, direcao: 225, rajada: Math.round(vento * 1.7) });
   }
   const dias = [];
   for (let d = 0; d < 7; d++) {
@@ -42,7 +43,7 @@ export function previsaoSimulada(cenario, agora = new Date()) {
     });
   }
   const atual = horas[horaAtual];
-  return { recebidoEm: agora.getTime(), atual: { temp: atual.temp, mm: atual.mm }, horas, dias, fonte: 'Simulação', simulada: true };
+  return { recebidoEm: agora.getTime(), atual: { temp: atual.temp, mm: atual.mm, vento: atual.vento, direcao: atual.direcao, rajada: atual.rajada }, horas, dias, fonte: 'Simulação', simulada: true };
 }
 
 /** Córrego fictício: passa a ~40 m do ponto (alto) ou a ~700 m (médio/baixo). */
@@ -75,5 +76,10 @@ export function areaSimulada(cenario, p, agora = new Date()) {
       return Math.max(0, forca * Math.exp(-d * d) + forca * 0.35 * Math.exp(-celula2 * celula2));
     });
   });
-  return { ...grade, horas, valores };
+  // vento do temporal: sopra de sudoeste, mais forte perto do pico
+  const vento = horas.map((_, k) => {
+    const forca = (cenario === 'risco-baixo' ? 10 : 18) + (cenario === 'risco-baixo' ? 0 : 22) * Math.exp(-((k - pico) ** 2) / 6);
+    return grade.pontos.map((g) => vetorDoVento(forca * (0.85 + 0.3 * Math.sin(g.i * 0.9 + g.j * 0.6)), 225 + 25 * Math.sin(g.j * 0.7 + k * 0.3)));
+  });
+  return { ...grade, horas, valores, vento };
 }

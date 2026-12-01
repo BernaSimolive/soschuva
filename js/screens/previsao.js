@@ -1,7 +1,7 @@
 // Tela 3 — Previsão completa (Hoje / Amanhã / 7 dias)
 import { icones } from '../icones.js';
 import { obterContexto, ligarAbas } from '../dados.js';
-import { classificarChuva, formatarMm, formatarHora, formatarHorario } from '../previsao.js';
+import { classificarChuva, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const coresRisco = { alto: ['aviso--alto', '#991B1B'], medio: ['aviso--medio', '#92400E'], baixo: ['aviso--baixo', '#166534'] };
@@ -155,10 +155,25 @@ export function render(app, { estado }) {
       html += `<div class="resumo">${blocoResumo('Temperatura', `${Math.round(abaAtual === 'hoje' ? p.atual.temp : diaPrev.max)}°`, `máx ${Math.round(diaPrev.max)}° · mín ${Math.round(diaPrev.min)}°`)}
         ${blocoResumo('Volume', mm(total), abaAtual === 'hoje' ? 'até o fim do dia' : 'previsto amanhã')}
         ${blocoResumo('Pico', cls.rotulo, pico.mm > 0 ? `às ${formatarHora(pico.data)} · ${mm(pico.mm)}/h` : 'sem chuva', cls.nivel)}</div>`;
-      html += secaoChances() + secaoGrafico(horas) + secaoTabela(horas);
+      html += secaoVento(horas, abaAtual === 'hoje' ? p.atual : null) + secaoChances() + secaoGrafico(horas) + secaoTabela(horas);
     }
     painel.innerHTML = html + legenda;
     painel.setAttribute('aria-labelledby', `aba-${abaAtual}`);
+  }
+
+  // Vento do período: agora (na aba Hoje) e a rajada mais forte
+  function secaoVento(horas, atual) {
+    const comVento = horas.filter((h) => h.vento != null);
+    if (!comVento.length && atual?.vento == null) return '';
+    const base = atual?.vento != null ? atual : comVento[0];
+    const maior = comVento.reduce((a, h) => ((h.rajada ?? h.vento) > (a.rajada ?? a.vento) ? h : a), comVento[0] || base);
+    const cls = classificarVento(base.vento);
+    const km = (v) => `${Math.round(v)} km/h`;
+    return `<section class="cartao vento-cartao" aria-labelledby="t-vento">
+      <h2 id="t-vento" class="titulo-secao">Vento</h2>
+      <p><strong>${cls.rotulo} · ${km(base.vento)} ${direcaoDoVento(base.direcao)}</strong>${atual ? ' agora' : ' no início do dia'}</p>
+      ${maior ? `<p class="nota">Rajadas de até <strong>${km(maior.rajada ?? maior.vento)}</strong> por volta das ${formatarHora(maior.data)}</p>` : ''}
+    </section>`;
   }
 
   const selecionar = ligarAbas(app.querySelector('.abas'), (aba) => { abaAtual = aba; desenhar(); });

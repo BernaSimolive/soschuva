@@ -77,3 +77,9 @@ export async function avaliarAlertas(risco, agora = new Date()) {
   await mostrarNotificacao(aviso.titulo, aviso.texto, aviso.destino);
   return aviso;
 }
+
+/** Notificação da simulação de risco (demonstração). Não entra no histórico. */
+export function notificarSimulacao(risco) {
+  if (!risco || risco.nivel === 'baixo') return Promise.resolve(false);
+  return mostrarNotificacao(`${risco.titulo} (simulação)`, risco.mensagem, risco.nivel === 'alto' ? '#/o-que-fazer' : '#/previsao');
+}

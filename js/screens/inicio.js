@@ -11,12 +11,15 @@ import { buscarAreaDeChuva, LIMITE_FORTE } from '../chuva-area.js';
 import { ler, gravar } from '../store.js';
 import { avaliarAlertas } from '../alertas.js';
 import { adicionarMapaBase } from '../mapa-base.js';
+import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js';
+import { notificarSimulacao } from '../alertas.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;
 
 const iconeMenu = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const iconeCamadas = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 13 9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const chevron = '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const seta = (cor) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="${cor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const coresRisco = {
@@ -35,6 +38,9 @@ function distanciaM(a, b) {
 
 export function render(app, { estado, params = {} }) {
   const simularSemSinal = params.simular === 'sem-sinal';
+  const cenario = eCenario(params.simular) ? params.simular : null;
+  estado.simulacao = cenario; // outras telas (previsão, o que fazer) mostram o mesmo cenário
+  if (!cenario && estado.previsao?.simulada) { estado.previsao = null; estado.zona = null; }
   const usarGps = ler('usar-gps', true);
   app.innerHTML = `
   <div class="tela tela--mapa">
@@ -62,8 +68,15 @@ export function render(app, { estado, params = {} }) {
         <span id="vendo-texto"></span>
         <button type="button" id="voltar-gps" class="link-acao">Voltar ao meu GPS</button>
       </div>
+      <div id="faixa-simulacao" class="faixa-simulacao" hidden>
+        <span><strong>Simulação</strong> · <span id="simulacao-texto"></span></span>
+        <a href="#/inicio" class="link-acao">Sair</a>
+      </div>
       <section id="cartao-risco" class="aviso aviso--info cartao-risco" aria-live="polite" aria-label="Seu nível de risco agora">
-        ${icones.info()}<span><strong>Calculando seu risco…</strong>Buscando a previsão e as zonas de alagamento perto de você.</span>
+        <button type="button" class="risco-cabeca" id="risco-cabeca" aria-expanded="false" aria-controls="risco-detalhe">
+          <span id="risco-icone">${icones.info()}</span><strong id="risco-titulo">Calculando seu risco…</strong>${chevron}
+        </button>
+        <div class="risco-detalhe" id="risco-detalhe"><div class="risco-detalhe-dentro"><span id="risco-mensagem">Buscando a previsão e as zonas de alagamento perto de você.</span><span id="risco-acao"></span></div></div>
       </section>
     </div>
 
@@ -73,6 +86,7 @@ export function render(app, { estado, params = {} }) {
         <input type="checkbox" role="switch" id="camada-zonas" checked></label>
       <label class="interruptor interruptor--azul"><span><span class="amostra amostra--chuva"></span>Chuva forte</span>
         <input type="checkbox" role="switch" id="camada-chuva" checked></label>
+      <button type="button" class="botao-windy" id="abrir-windy">${icones.nuvem('#1D4ED8', 18)}<span>Ver radar e chuva no <strong>Windy</strong></span></button>
       <p class="painel-fonte">Zonas: cursos d'água do OpenStreetMap · Chuva: Open-Meteo</p>
     </div>
 
@@ -82,7 +96,11 @@ export function render(app, { estado, params = {} }) {
     </div>
 
     <section class="painel-inferior" aria-label="Agora e próximas horas">
-      <span class="alca" aria-hidden="true"></span>
+      <button type="button" class="alca-botao" id="alca-botao" aria-expanded="false" aria-controls="painel-conteudo" aria-label="Mostrar detalhes do tempo">
+        <span class="alca" aria-hidden="true"></span>
+        <span class="resumo-mini" aria-hidden="true"><span id="m-temp">–</span><span class="sep"></span><span id="m-int" class="m-int">–</span><span class="sep"></span><span id="m-vol">–</span>${chevron}</span>
+      </button>
+      <div class="painel-conteudo" id="painel-conteudo">
       <div class="resumo">
         <div class="bloco"><span class="rotulo">Temperatura</span><strong id="r-temp" class="valor">–</strong><span id="r-temp-nota" class="nota">&nbsp;</span></div>
         <div class="bloco" id="bloco-int"><span class="rotulo">Intensidade</span><strong id="r-int" class="valor valor--menor">–</strong><span id="r-int-nota" class="nota">escala INMET</span></div>
@@ -91,6 +109,7 @@ export function render(app, { estado, params = {} }) {
       <h2 class="titulo-secao">Próximas horas</h2>
       <ol class="horas" id="horas" aria-label="Chuva nas próximas 6 horas"></ol>
       <a class="botao botao--suave" href="#/previsao">Ver previsão completa ${seta('#1D4ED8')}</a>
+      </div>
     </section>
 
     <div id="menu-fundo" class="menu-fundo" hidden></div>
@@ -110,12 +129,45 @@ export function render(app, { estado, params = {} }) {
       <div class="menu-demo">
         <span>Demonstração do protótipo</span>
         <a href="#/inicio?simular=sem-sinal">Simular sem sinal (GPS/internet)</a>
+        ${Object.entries(CENARIOS).map(([k, c]) => `<a href="#/inicio?simular=${k}">Simular ${c.rotulo.toLowerCase()} <small>(${c.descricao})</small></a>`).join('')}
       </div>
     </nav>
+
+    <div id="windy" class="folha-windy" role="dialog" aria-modal="true" aria-labelledby="windy-titulo" hidden>
+      <div class="folha-windy-topo">
+        <div><h2 id="windy-titulo">Chuva no Windy</h2><p class="subtitulo">Visualização do Windy.com · o seu risco continua calculado pelo SOSChuva</p></div>
+        <button type="button" class="botao-redondo botao-redondo--suave" id="fechar-windy" aria-label="Fechar Windy">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="segmentos" role="group" aria-label="Camada do Windy">
+        <button type="button" class="segmento" data-windy="rain" aria-pressed="true">Chuva prevista</button>
+        <button type="button" class="segmento" data-windy="radar" aria-pressed="false">Radar</button>
+        <button type="button" class="segmento" data-windy="rainAccu" aria-pressed="false">Acumulado</button>
+      </div>
+      <div class="windy-quadro" id="windy-quadro"></div>
+    </div>
+
+    <div id="carregando" class="carregando-tela" role="status" aria-live="polite" ${simularSemSinal ? 'hidden' : ''}>
+      <div class="carregando-caixa">
+        <span class="spinner" aria-hidden="true"><span></span></span>
+        <strong>SOSChuva</strong>
+        <span id="carregando-texto">Procurando sua localização…</span>
+      </div>
+    </div>
   </div>`;
 
   const $ = (s) => app.querySelector(s);
   const cartao = $('#cartao-risco');
+  const tela = app.querySelector('.tela--mapa');
+  // Mostra/esconde com animação de entrada e saída (o atributo hidden continua valendo para leitores de tela)
+  function mostrarComAnimacao(el, abrir) {
+    clearTimeout(el._saida);
+    if (abrir) { el.classList.remove('fechando'); el.hidden = false; return; }
+    if (el.hidden) return;
+    el.classList.add('fechando');
+    el._saida = setTimeout(() => { el.hidden = true; el.classList.remove('fechando'); }, 220);
+  }
 
   // ---------- Mapa ----------
   const L = window.L;
@@ -196,6 +248,7 @@ export function render(app, { estado, params = {} }) {
     }
   }
   async function carregarChuva(pos) {
+    if (cenario) { ultimaArea = areaSimulada(cenario, pos); desenharChuva(ultimaArea); return; }
     try {
       ultimaArea = await buscarAreaDeChuva(pos.lat, pos.lon);
       if (!destruido) desenharChuva(ultimaArea);
@@ -237,6 +290,93 @@ export function render(app, { estado, params = {} }) {
     }).addTo(mapa);
   }
 
+  // ---------- Windy (visualização; o risco continua sendo calculado pelo SOSChuva) ----------
+  const folhaWindy = $('#windy'), quadroWindy = $('#windy-quadro');
+  let camadaWindy = 'rain';
+  function urlWindy() {
+    const p = estado.local || estado.posicao || SAO_PAULO;
+    const q = new URLSearchParams({
+      lat: p.lat.toFixed(3), lon: p.lon.toFixed(3), detailLat: p.lat.toFixed(3), detailLon: p.lon.toFixed(3),
+      zoom: '10', level: 'surface', overlay: camadaWindy, product: camadaWindy === 'radar' ? 'radar' : 'ecmwf',
+      menu: '', message: 'true', marker: 'true', calendar: 'now', pressure: '', type: 'map', location: 'coordinates',
+      detail: '', metricWind: 'km/h', metricTemp: '°C', radarRange: '-1',
+    });
+    return `https://embed.windy.com/embed2.html?${q}`;
+  }
+  function carregarWindy() {
+    quadroWindy.innerHTML = `<iframe title="Mapa do Windy: ${camadaWindy === 'radar' ? 'radar' : 'chuva'} perto de você" src="${urlWindy()}" loading="lazy" allow="fullscreen"></iframe>`;
+  }
+  function abrirWindy(abrir) {
+    mostrarComAnimacao(folhaWindy, abrir);
+    if (abrir) { carregarWindy(); $('#fechar-windy').focus({ preventScroll: true }); }
+    else { setTimeout(() => { quadroWindy.innerHTML = ''; }, 300); $('#abrir-windy').focus({ preventScroll: true }); }
+  }
+  $('#abrir-windy').addEventListener('click', () => abrirWindy(true));
+  $('#fechar-windy').addEventListener('click', () => abrirWindy(false));
+  folhaWindy.querySelectorAll('[data-windy]').forEach((b) => b.addEventListener('click', () => {
+    camadaWindy = b.dataset.windy;
+    folhaWindy.querySelectorAll('[data-windy]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    carregarWindy();
+  }));
+  const aoTeclarWindy = (e) => { if (e.key === 'Escape' && !folhaWindy.hidden) abrirWindy(false); };
+  document.addEventListener('keydown', aoTeclarWindy);
+
+  // ---------- Painel inferior arrastável (começa recolhido) ----------
+  const folha = $('.painel-inferior'), conteudo = $('#painel-conteudo'), alca = $('#alca-botao');
+  const largo = matchMedia('(min-width: 1024px)');
+  let painelAberto = false;
+  let deslocamento = 0;
+  const alturaConteudo = () => conteudo.offsetHeight + 12; // + gap
+  function aplicarDeslocamento(d, animar = true) {
+    deslocamento = largo.matches ? 0 : Math.max(0, Math.min(d, alturaConteudo()));
+    folha.classList.toggle('arrastando', !animar);
+    folha.style.setProperty('--desloc', `${deslocamento}px`);
+    // Botões flutuantes e créditos do mapa ficam sempre logo acima da parte visível do painel
+    tela.style.setProperty('--altura-painel', `${Math.ceil(folha.offsetHeight - deslocamento)}px`);
+  }
+  function abrirPainel(abrir, animar = true) {
+    painelAberto = largo.matches || abrir;
+    alca.setAttribute('aria-expanded', String(painelAberto));
+    rotularAlca();
+    folha.classList.toggle('painel-inferior--aberto', painelAberto);
+    conteudo.inert = !painelAberto;
+    aplicarDeslocamento(painelAberto ? 0 : alturaConteudo(), animar);
+  }
+  function rotularAlca() {
+    alca.setAttribute('aria-label', `${painelAberto ? 'Recolher' : 'Mostrar'} detalhes do tempo${alca.dataset.resumo || ''}`);
+  }
+  let inicioArrasto = null, arrastou = false;
+  alca.addEventListener('pointerdown', (e) => {
+    if (largo.matches) return;
+    inicioArrasto = { y: e.clientY, d: deslocamento, t: performance.now() };
+    arrastou = false;
+    alca.setPointerCapture(e.pointerId);
+  });
+  alca.addEventListener('pointermove', (e) => {
+    if (!inicioArrasto) return;
+    const dy = e.clientY - inicioArrasto.y;
+    if (Math.abs(dy) > 6) arrastou = true;
+    if (arrastou) aplicarDeslocamento(inicioArrasto.d + dy, false);
+  });
+  const soltar = (e) => {
+    if (!inicioArrasto) return;
+    if (arrastou) {
+      const dy = e.clientY - inicioArrasto.y;
+      const velocidade = dy / Math.max(1, performance.now() - inicioArrasto.t);
+      const abrir = Math.abs(velocidade) > 0.5 ? velocidade < 0 : deslocamento < alturaConteudo() / 2;
+      abrirPainel(abrir);
+    }
+    inicioArrasto = null;
+  };
+  alca.addEventListener('pointerup', soltar);
+  alca.addEventListener('pointercancel', soltar);
+  alca.addEventListener('click', () => { if (arrastou) { arrastou = false; return; } abrirPainel(!painelAberto); });
+  const observador = new ResizeObserver(() => aplicarDeslocamento(painelAberto ? 0 : alturaConteudo(), false));
+  observador.observe(folha);
+  observador.observe(conteudo);
+  largo.addEventListener?.('change', () => abrirPainel(painelAberto, false));
+  abrirPainel(false, false);
+
   // ---------- Sinal: GPS e internet ----------
   let semInternet = simularSemSinal || !navigator.onLine;
   let semGps = simularSemSinal || !usarGps;
@@ -271,17 +411,49 @@ export function render(app, { estado, params = {} }) {
     $('#bolinha-gps').style.background = cor;
   }
 
+  // Cartão de risco compacto: só o título; toque para ver a explicação
+  let riscoAberto = false;
+  const cabecaRisco = $('#risco-cabeca');
+  function abrirRisco(abrir) {
+    riscoAberto = abrir;
+    cartao.classList.toggle('cartao-risco--aberto', abrir);
+    cabecaRisco.setAttribute('aria-expanded', String(abrir));
+  }
+  cabecaRisco.addEventListener('click', () => abrirRisco(!riscoAberto));
+  let nivelAnterior = null;
+  function preencherCartao(classe, cor, titulo, mensagem, acaoHtml, nivel) {
+    cartao.className = `aviso ${classe} cartao-risco${riscoAberto ? ' cartao-risco--aberto' : ''}`;
+    $('#risco-icone').innerHTML = icones.alerta(cor);
+    $('#risco-titulo').textContent = titulo;
+    $('#risco-mensagem').innerHTML = mensagem;
+    $('#risco-acao').innerHTML = acaoHtml;
+    if (nivel !== nivelAnterior) { // pequena animação quando o nível muda
+      cartao.classList.remove('cartao-risco--mudou'); void cartao.offsetWidth; cartao.classList.add('cartao-risco--mudou');
+      nivelAnterior = nivel;
+    }
+    esconderCarregando();
+  }
+
   function mostrarRisco(risco) {
     const c = coresRisco[risco.nivel] || coresRisco.neutro;
-    cartao.className = `aviso ${c.classe} cartao-risco`;
-    cartao.innerHTML = `${icones.alerta(c.cor)}<span><strong>${risco.titulo}</strong>${risco.mensagem}
-      ${risco.nivel !== 'baixo' ? `<a class="link-acao" style="color:${c.cor}" href="#/o-que-fazer">O que fazer agora ${seta(c.cor)}</a>` : ''}</span>`;
+    preencherCartao(c.classe, c.cor, risco.titulo, risco.mensagem,
+      risco.nivel !== 'baixo' ? `<a class="link-acao" style="color:${c.cor}" href="#/o-que-fazer">O que fazer agora ${seta(c.cor)}</a>` : '', risco.nivel);
   }
 
   function mostrarAviso(titulo, texto, acaoHtml = '') {
-    cartao.className = 'aviso aviso--medio cartao-risco';
-    cartao.innerHTML = `${icones.alerta('#92400E')}<span><strong>${titulo}</strong>${texto}${acaoHtml}</span>`;
+    preencherCartao('aviso--medio', '#92400E', titulo, texto, acaoHtml, 'aviso:' + titulo);
+    abrirRisco(true); // avisos de problema já vêm abertos: a pessoa precisa da ação
   }
+
+  // ---------- Tela de carregamento ----------
+  const telaCarregando = $('#carregando');
+  function textoCarregando(t) { $('#carregando-texto').textContent = t; }
+  function esconderCarregando() {
+    if (telaCarregando.hidden || telaCarregando.classList.contains('saindo')) return;
+    telaCarregando.classList.add('saindo');
+    setTimeout(() => { telaCarregando.hidden = true; }, 380);
+  }
+  const limiteCarregando = setTimeout(esconderCarregando, 25000);
 
   function preencherPainel(previsao) {
     const hoje = horasDeHoje(previsao);
@@ -296,10 +468,41 @@ export function render(app, { estado, params = {} }) {
     $('#r-int-nota').textContent = pico > 0 ? `até ${formatarMm(pico)}/h` : 'escala INMET';
     $('#r-vol').textContent = formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ');
     $('#r-vol-nota').textContent = dia.chance != null ? `chance máx. ${dia.chance}%` : '';
+    $('#m-temp').textContent = `${Math.round(previsao.atual.temp)}°`;
+    $('#m-int').textContent = pico > 0 ? `${cls.rotulo} · até ${formatarMm(pico).replace(',0 ', ' ')}/h` : cls.rotulo;
+    $('#m-int').dataset.nivel = cls.nivel;
+    $('#m-vol').textContent = `${formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ')} hoje`;
+    alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}`;
+    rotularAlca();
     $('#horas').innerHTML = prox.map((h) => {
       const c = classificarChuva(h.mm);
       return `<li class="hora" data-nivel="${c.nivel}"><span class="h">${formatarHora(h.data)}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span></li>`;
     }).join('');
+  }
+
+  // ---------- Simulação de cenários (demonstração) ----------
+  let notificouSimulacao = false;
+  function carregarSimulacao(pos) {
+    ultimoCarregado = pos;
+    const previsao = previsaoSimulada(cenario);
+    const cursos = zonasSimuladas(cenario, pos);
+    const zona = situacaoNaZona(pos, cursos);
+    ultimasZonas = cursos;
+    if (camadaZonasLigada) desenharZonas(cursos, pos);
+    estado.previsao = previsao;
+    estado.zona = zona;
+    horaPrevisao = previsao.recebidoEm;
+    semInternet = false;
+    preencherPainel(previsao);
+    const risco = calcularRisco(previsao, zona);
+    textoCarregando('Montando a simulação…');
+    setTimeout(() => {
+      if (destruido) return;
+      mostrarRisco(risco);
+      if (risco.nivel !== 'baixo') abrirRisco(true);
+      atualizarSinal();
+      if (!notificouSimulacao) { notificouSimulacao = true; notificarSimulacao(risco); }
+    }, 900);
   }
 
   // ---------- Dados ----------
@@ -308,6 +511,8 @@ export function render(app, { estado, params = {} }) {
 
   async function carregarDados(pos) {
     if (carregando) return;
+    if (cenario) { carregarSimulacao(pos); return; }
+    textoCarregando('Buscando a previsão e as zonas de alagamento…');
     if (simularSemSinal) {
       const salva = ultimaPrevisaoSalva();
       if (salva) {
@@ -387,6 +592,7 @@ export function render(app, { estado, params = {} }) {
 
   function aoMudarPosicao(pos) {
     if (simularSemSinal) return;
+    clearTimeout(reservaSimulacao);
     estado.posicao = pos;
     semGps = false;
     // última posição aproximada (~100 m), só neste aparelho, para o modo sem sinal
@@ -415,6 +621,7 @@ export function render(app, { estado, params = {} }) {
   }
 
   function aoErrarGps(erro) {
+    if (cenario && !estado.posicao) { clearTimeout(reservaSimulacao); aoMudarPosicao({ lat: -23.5715, lon: -46.7085, precisao: 20, hora: Date.now() }); return; }
     semGps = true;
     const temPosicao = usarUltimaPosicao();
     atualizarSinal();
@@ -449,7 +656,15 @@ export function render(app, { estado, params = {} }) {
   });
 
   let pararGps = () => {};
-  const tela = app.querySelector('.tela--mapa');
+  // Simulação sem GPS (ex.: gravando no computador): usa o Butantã depois de 5 s
+  let reservaSimulacao = null;
+  if (cenario) {
+    $('#faixa-simulacao').hidden = false;
+    $('#simulacao-texto').textContent = `${CENARIOS[cenario].rotulo} (${CENARIOS[cenario].descricao})`;
+    reservaSimulacao = setTimeout(() => {
+      if (!estado.posicao && !estado.local) aoMudarPosicao({ lat: -23.5715, lon: -46.7085, precisao: 20, hora: Date.now() });
+    }, 5000);
+  }
   iniciarLocal();
   if (simularSemSinal) {
     semGps = true; semInternet = true;
@@ -491,8 +706,8 @@ export function render(app, { estado, params = {} }) {
   const botaoCamadas = $('#botao-camadas');
   const painel = $('#painel-camadas');
   botaoCamadas.addEventListener('click', () => {
-    const abrir = painel.hidden;
-    painel.hidden = !abrir;
+    const abrir = painel.hidden || painel.classList.contains('fechando');
+    mostrarComAnimacao(painel, abrir);
     botaoCamadas.setAttribute('aria-expanded', String(abrir));
     botaoCamadas.classList.toggle('botao-redondo--ativo', abrir);
   });
@@ -509,7 +724,7 @@ export function render(app, { estado, params = {} }) {
   // ---------- Menu ----------
   const menu = $('#menu-lateral'), fundo = $('#menu-fundo'), abrirMenu = $('#abrir-menu');
   function alternarMenu(abrir) {
-    menu.hidden = !abrir; fundo.hidden = !abrir;
+    mostrarComAnimacao(menu, abrir); mostrarComAnimacao(fundo, abrir);
     abrirMenu.setAttribute('aria-expanded', String(abrir));
     if (abrir) menu.querySelector('a').focus(); else abrirMenu.focus();
   }
@@ -519,22 +734,20 @@ export function render(app, { estado, params = {} }) {
   const aoTeclar = (e) => { if (e.key === 'Escape' && !menu.hidden) alternarMenu(false); };
   document.addEventListener('keydown', aoTeclar);
 
-  // Botões flutuantes e créditos do mapa ficam sempre logo acima do painel inferior
-  const observador = new ResizeObserver(([e]) => {
-    tela.style.setProperty('--altura-painel', `${Math.ceil(e.target.getBoundingClientRect().height)}px`);
-  });
-  observador.observe($('.painel-inferior'));
 
   // Leaflet precisa recalcular o tamanho depois que a tela entra no DOM
   requestAnimationFrame(() => mapa.invalidateSize());
 
   return () => {
     destruido = true;
+    clearTimeout(limiteCarregando);
+    clearTimeout(reservaSimulacao);
     observador.disconnect();
     pararGps();
     window.removeEventListener('online', aoVoltarInternet);
     window.removeEventListener('offline', aoPerderInternet);
     document.removeEventListener('keydown', aoTeclar);
+    document.removeEventListener('keydown', aoTeclarWindy);
     mapa.remove();
   };
 }

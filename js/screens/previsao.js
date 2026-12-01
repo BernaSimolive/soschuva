@@ -174,7 +174,7 @@ export function render(app, { estado }) {
       return;
     }
     const hora = formatarHorario(new Date(c.previsao.recebidoEm));
-    st.textContent = c.origem === 'salva' ? `Previsão salva às ${hora} · sem conexão` : `${estado.local?.nome || 'Sua localização'} · atualizado às ${hora}`;
+    st.textContent = c.origem === 'salva' ? `Previsão salva às ${hora} · sem conexão` : c.previsao.simulada ? 'Simulação para demonstração' : `${estado.local?.nome || 'Sua localização'} · atualizado às ${hora}`;
     bo.style.background = c.origem === 'salva' ? '#D97706' : 'var(--verde-ok)';
     selecionar('hoje');
   });

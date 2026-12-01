@@ -90,7 +90,19 @@ document.addEventListener('click', (e) => {
     history.back();
   }
 });
-window.addEventListener('hashchange', render);
+// Troca de tela animada: usa View Transitions quando o navegador suporta
+// (a barra "Sua localização" vira o campo de busca); senão, a animação em CSS.
+function semMovimento() {
+  return document.documentElement.dataset.movimento === 'reduzido' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function trocarTela() {
+  if (!document.startViewTransition || semMovimento()) { render(); return; }
+  const raiz = document.documentElement;
+  raiz.classList.add('vt');
+  const t = document.startViewTransition(() => render());
+  t.finished.finally(() => raiz.classList.remove('vt'));
+}
+window.addEventListener('hashchange', trocarTela);
 render();
 
 // PWA: instala o service worker (funciona offline e permite notificações)

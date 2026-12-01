@@ -26,6 +26,6 @@ export function apagarTudo() {
   } catch {
     /* ignora */
   }
-  // também apaga o que o service worker usa para conferir o risco em segundo plano
+  // limpa o que versões anteriores guardaram para o service worker
   try { globalThis.caches?.delete('soschuva-config'); } catch { /* ignora */ }
 }

@@ -46,7 +46,7 @@ O GPS do navegador só funciona em `https` ou em `localhost`. Para publicar, bas
 - **Chuva ao redor (estilo Windy)**: grade 9 x 9 da Open-Meteo (~18 km), hora a hora nas próximas 12 h, desenhada como mancha suave em tons de azul; as horas do painel são botões que mostram a chuva daquela hora no mapa
 - **Mapa**: MapLibre GL com OpenFreeMap (vetorial, gira com dois dedos; bússola volta ao norte)
 - **Busca**: Photon (OpenStreetMap): estados e cidades primeiro, depois bairros, ruas e números; CEP pela ViaCEP
-- **Alertas**: com o app aberto confere a cada 30 min; instalado, usa Periodic Background Sync (~30 min, o celular decide) no service worker
+- **Alertas**: aviso dentro do app (desce no topo e vibra); com o app aberto confere o risco a cada 30 min
 - **Demonstração**: toque 5 vezes no rodapé de Acessibilidade e dados para liberar o botão de demonstração no mapa
 - **OpenStreetMap / Overpass**: córregos e rios (inclusive canalizados) num raio de 1,5 km; faixa de 80 m = zona de alagamento
 - **OpenFreeMap + OpenStreetMap**: mapa base vetorial (MapLibre GL dentro do Leaflet), recolorido no estilo minimalista

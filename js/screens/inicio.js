@@ -13,7 +13,7 @@ import { ler, gravar } from '../store.js';
 import { avaliarAlertas } from '../alertas.js';
 import { criarMapa } from '../mapa.js';
 import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js';
-import { notificarSimulacao, prepararVerificacaoEmSegundoPlano, INTERVALO_MIN, testarNotificacao } from '../alertas.js';
+import { notificarSimulacao, INTERVALO_MIN, testarNotificacao } from '../alertas.js';
 import { demoAtivo, painelDemoHtml } from '../demo.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
@@ -484,7 +484,7 @@ export function render(app, { estado, params = {} }) {
         estado.zona = zona;
         const risco = calcularRisco(previsaoAtual, zona);
         mostrarRisco(risco);
-        if (!estado.local) { avaliarAlertas(risco); prepararVerificacaoEmSegundoPlano(pos, zona); }
+        if (!estado.local) { avaliarAlertas(risco); }
       }
     }).catch(() => {
       zonasProntas = true; // sem zonas: o risco segue só pela chuva
@@ -502,7 +502,7 @@ export function render(app, { estado, params = {} }) {
       mostrarRisco(risco);
       horaPrevisao = previsao.recebidoEm;
       semInternet = simularSemSinal;
-      if (zonasProntas && !estado.local) { avaliarAlertas(risco); prepararVerificacaoEmSegundoPlano(pos, zona); }
+      if (zonasProntas && !estado.local) { avaliarAlertas(risco); }
     } catch (erro) {
       if (destruido) return;
       const salva = ultimaPrevisaoSalva();
@@ -672,14 +672,10 @@ export function render(app, { estado, params = {} }) {
       mostrarComAnimacao(painelDemo, abrir);
       botaoDemo.setAttribute('aria-expanded', String(abrir));
     });
-    $('#demo-notificacao').addEventListener('click', async () => {
-      const r = await testarNotificacao('alto');
-      $('#demo-status').textContent = {
-        enviada: 'Enviada! Veja na barra de notificações.',
-        negada: 'Notificações bloqueadas: permita nas configurações.',
-        'sem-suporte': 'Este navegador não mostra notificações.',
-        erro: 'Não foi possível enviar agora.',
-      }[r];
+    $('#demo-notificacao').addEventListener('click', () => {
+      mostrarComAnimacao(painelDemo, false);
+      botaoDemo.setAttribute('aria-expanded', 'false');
+      setTimeout(() => testarNotificacao('alto'), 350);
     });
   }
 

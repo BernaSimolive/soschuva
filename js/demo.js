@@ -12,8 +12,7 @@ export function painelDemoHtml(cenarios) {
       ${Object.entries(cenarios).map(([k, c]) => item(`#/inicio?simular=${k}`, `Simular ${c.rotulo.toLowerCase()}`, c.descricao)).join('')}
       ${item('#/inicio?simular=sem-sinal', 'Simular sem sinal', 'GPS e internet')}
       ${item('#/inicio?simular=sem-localizacao', 'Mostrar pop-up de localização', 'como se ela estivesse desligada')}
-      <button type="button" class="demo-item" id="demo-notificacao">Enviar notificação de risco<small>chega na barra de notificações do celular</small></button>
-      <p class="demo-status" id="demo-status" role="status"></p>
+      <button type="button" class="demo-item" id="demo-notificacao">Mostrar aviso de risco<small>desce no topo da tela e vibra</small></button>
       ${item('#/inicio', 'Voltar ao normal', 'dados reais')}
     </div>`;
 }

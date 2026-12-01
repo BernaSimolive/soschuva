@@ -27,7 +27,7 @@ export function render(app) {
           <li>Não mostramos a localização de outras pessoas: o uso é individual.</li>
         </ul>
         <h2>Com quem o sistema conversa</h2>
-        <p>Para buscar a previsão, o navegador envia as coordenadas aproximadas do ponto ao serviço Open-Meteo (ou, se ele estiver fora do ar, à MET Norway), que não identifica você. O mapa é carregado do OpenFreeMap/OpenStreetMap, os cursos d'água vêm da API Overpass (OpenStreetMap) e a busca usa Photon (OpenStreetMap) e ViaCEP, que recebem só o texto buscado. O texto que você digita na busca não fica salvo. Com o SOSChuva instalado e os avisos ativos, o aparelho guarda a posição aproximada (~100 m) para conferir o risco a cada ~30 minutos; ela é apagada em “Apagar meus dados”.</p>
+        <p>Para buscar a previsão, o navegador envia as coordenadas aproximadas do ponto ao serviço Open-Meteo (ou, se ele estiver fora do ar, à MET Norway), que não identifica você. O mapa é carregado do OpenFreeMap/OpenStreetMap, os cursos d'água vêm da API Overpass (OpenStreetMap) e a busca usa Photon (OpenStreetMap) e ViaCEP, que recebem só o texto buscado. O texto que você digita na busca não fica salvo.</p>
         <h2>Seus direitos</h2>
         <p>Você pode negar ou desligar a localização a qualquer momento nas configurações do navegador e apagar tudo o que ficou salvo na tela "Acessibilidade e dados".</p>
         <p>Base legal: consentimento (art. 7º, I, da LGPD).</p>

@@ -1,4 +1,10 @@
 :root { color-scheme: only light; }
+/* O SOSChuva é sempre claro. Declarar o tema escuro com as MESMAS cores claras faz navegadores
+   como o Samsung Internet entenderem que o site já cuida do modo noturno e não escurecerem à força. */
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: only light; }
+  html, body { background-color: #EEF4FB; color: #0F172A; }
+}
 /* =========================================================
    SOSChuva — estilos base (mobile first)
    Tokens iguais às variáveis do Figma "SOSChuva · Cores"

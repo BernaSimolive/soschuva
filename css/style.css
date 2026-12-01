@@ -791,3 +791,4 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 .resumo-mini #m-vol { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .resumo-mini { gap: 8px; }
 @media (max-width: 400px) { .resumo-mini { font-size: 0.875rem; gap: 6px; padding: 0 24px 0 4px; } .resumo-mini .m-int { padding: 3px 7px; } }
+.horas--rolagem .hora .pct { display: inline-flex; align-items: center; gap: 2px; font-size: 0.6875rem; font-weight: 700; color: #1D4ED8; }

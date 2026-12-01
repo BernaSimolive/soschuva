@@ -428,7 +428,8 @@ export function render(app, { estado, params = {} }) {
     $('#horas').innerHTML = proximasHoras(previsao, 12).map((h, k) => {
       const c = classificarChuva(h.mm);
       const hora = k === 0 ? 'Agora' : formatarHora(h.data);
-      return `<li><button type="button" class="hora" data-k="${k}" data-nivel="${c.nivel}" aria-pressed="${k === quadro}" aria-label="${hora}: ${formatarMm(h.mm)}, chuva ${c.rotulo.toLowerCase()}. Ver no mapa"><span class="h">${hora}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span></button></li>`;
+      const chance = h.chance != null ? `${h.chance}%` : '';
+      return `<li><button type="button" class="hora" data-k="${k}" data-nivel="${c.nivel}" aria-pressed="${k === quadro}" aria-label="${hora}: ${formatarMm(h.mm)}, chuva ${c.rotulo.toLowerCase()}${chance ? `, chance de ${chance}` : ''}. Ver no mapa"><span class="h">${hora}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span>${chance ? `<span class="pct"><svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M4.5 0.5S1 4.6 1 7a3.5 3.5 0 0 0 7 0C8 4.6 4.5.5 4.5.5z" fill="currentColor"/></svg>${chance}</span>` : ''}</button></li>`;
     }).join('');
   }
 

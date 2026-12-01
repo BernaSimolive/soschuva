@@ -127,7 +127,7 @@ export function render(app, { estado }) {
       <li><span class="cor" data-nivel="forte"></span><span><strong>Forte</strong> 10 a 50</span></li>
       <li><span class="cor" data-nivel="muito-forte"></span><span><strong>Muito forte</strong> acima de 50</span></li>
     </ul></section>
-    <p class="rodape-fontes">Previsão: Open-Meteo · Intensidade: INMET · Zonas de risco: OpenStreetMap (GeoSampa na versão final)</p>`;
+    <p class="rodape-fontes" id="p-fontes">Previsão: Open-Meteo · Intensidade: INMET · Zonas de risco: OpenStreetMap (GeoSampa na versão final)</p>`;
 
   function desenhar() {
     if (!ctx?.previsao) return;
@@ -158,6 +158,12 @@ export function render(app, { estado }) {
       html += secaoVento(horas, abaAtual === 'hoje' ? p.atual : null) + secaoChances() + secaoGrafico(horas) + secaoTabela(horas);
     }
     painel.innerHTML = html + legenda;
+    const fontes = painel.querySelector('#p-fontes');
+    if (fontes) {
+      fontes.textContent = p.consenso
+        ? `Chuva: mediana de ${p.consenso} modelos globais (ECMWF, GFS, ICON, JMA e GEM) via Open-Meteo · Chance de chuva e temperatura: Open-Meteo · Intensidade: INMET · Zonas: OpenStreetMap`
+        : `Previsão: ${p.fonte || 'Open-Meteo'} · Intensidade: INMET · Zonas de risco: OpenStreetMap (GeoSampa na versão final)`;
+    }
     painel.setAttribute('aria-labelledby', `aba-${abaAtual}`);
   }
 

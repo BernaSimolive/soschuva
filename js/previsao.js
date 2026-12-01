@@ -102,8 +102,14 @@ export async function buscarPrevisao(lat, lon, { forcar = false } = {}) {
   // 1) Open-Meteo (tenta 2 vezes) → 2) MET Norway
   for (let tentativa = 0; tentativa < 2 && !previsao; tentativa++) {
     try {
-      previsao = organizar(await baixarJson(montarUrl(lat, lon), 10000));
+      // previsão principal + chuva de 5 modelos em paralelo (a dos modelos é opcional)
+      const [principal, modelos] = await Promise.all([
+        baixarJson(montarUrl(lat, lon), 10000),
+        baixarJson(montarUrlModelos(lat, lon), 10000).catch(() => null),
+      ]);
+      previsao = organizar(principal);
       previsao.fonte = 'Open-Meteo';
+      if (modelos) aplicarConsenso(previsao, modelos);
     } catch (e) {
       erros.push(`Open-Meteo: ${e.message}`);
       if (e.message === 'demorou demais') break; // não espera de novo: vai direto à reserva
@@ -192,20 +198,20 @@ export function organizarMetNo(json, recebidoEm = Date.now()) {
  * Olha as próximas 24 h. Retorna { texto, chovendo }.
  */
 export function quandoChove(previsao, agora = new Date()) {
-  const LIMIAR = 0.2; // mm/h — abaixo disso não conta como chuva
   const horas = proximasHoras(previsao, 24, agora);
   if (!horas.length) return { texto: '–', chovendo: false };
   const hoje = agora.toDateString();
-  const quando = (d) => (d.toDateString() === hoje ? `às ${formatarHora(d)}` : `amanhã às ${formatarHora(d)}`);
-  if (horas[0].mm >= LIMIAR) {
-    const fim = horas.findIndex((h) => h.mm < LIMIAR);
+  const pct = (h) => (h.chance != null ? ` · ${h.chance}%` : '');
+  if (horaComChuva(horas[0])) {
+    const fim = horas.findIndex((h) => !horaComChuva(h));
     if (fim === -1) return { texto: 'Chuva o dia todo', chovendo: true };
     const d = horas[fim].data;
     return { texto: `Chove até ${formatarHora(d)}${d.toDateString() === hoje ? '' : ' amanhã'}`, chovendo: true };
   }
-  const prox = horas.find((h) => h.mm >= LIMIAR);
+  const prox = horas.find(horaComChuva);
   if (!prox) return { texto: 'Sem chuva em 24 h', chovendo: false };
-  return { texto: `Chuva ${quando(prox.data)}`, chovendo: false };
+  const quando = prox.data.toDateString() === hoje ? `às ${formatarHora(prox.data)}` : `amanhã ${formatarHora(prox.data)}`;
+  return { texto: `Chuva ${quando}${pct(prox)}`, chovendo: false, hora: prox };
 }
 
 const PONTOS = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
@@ -223,4 +229,60 @@ export function classificarVento(kmh) {
   if (kmh < 29) return { rotulo: 'Moderado', nivel: 'moderado' };
   if (kmh < 50) return { rotulo: 'Forte', nivel: 'forte' };
   return { rotulo: 'Muito forte', nivel: 'muito-forte' };
+}
+
+// ---------- Consenso de modelos ----------
+// Um único modelo às vezes "vê" chuva que os outros não veem. Consultamos 5 modelos globais
+// e usamos a MEDIANA da chuva de cada hora: um modelo exagerado sozinho não muda o resultado.
+export const MODELOS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'jma_seamless', 'gem_seamless'];
+export const LIMIAR_CHUVA = 0.5; // mm/h — abaixo disso é garoa fraca e não conta como "chuva"
+
+function montarUrlModelos(lat, lon) {
+  const p = new URLSearchParams({
+    latitude: lat.toFixed(3), longitude: lon.toFixed(3),
+    hourly: 'precipitation', models: MODELOS.join(','),
+    timezone: 'America/Sao_Paulo', forecast_days: '7',
+  });
+  return `${API}?${p}`;
+}
+
+const mediana = (v) => {
+  const o = [...v].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+};
+
+/** Troca a chuva de cada hora pela mediana dos modelos e guarda quantos preveem chuva. */
+export function aplicarConsenso(previsao, json) {
+  const h = json?.hourly;
+  if (!h?.time) return previsao;
+  const series = MODELOS.map((m) => h[`precipitation_${m}`]).filter(Array.isArray);
+  if (series.length < 3) return previsao; // poucos modelos: mantém a previsão principal
+  const indice = new Map(h.time.map((t, i) => [new Date(t).getTime(), i]));
+  for (const hora of previsao.horas) {
+    const i = indice.get(hora.data.getTime());
+    if (i == null) continue;
+    const valores = series.map((s) => s[i]).filter((v) => v != null);
+    if (valores.length < 3) continue;
+    hora.mmModelo = hora.mm; // valor do modelo principal, só para referência
+    hora.mm = Math.round(mediana(valores) * 10) / 10;
+    hora.modelosComChuva = valores.filter((v) => v >= LIMIAR_CHUVA).length;
+    hora.totalModelos = valores.length;
+  }
+  // totais do dia recalculados com a mediana, para bater com as horas
+  for (const dia of previsao.dias) {
+    const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString());
+    if (doDia.length) dia.mm = Math.round(doDia.reduce((a, x) => a + x.mm, 0) * 10) / 10;
+  }
+  const agora = new Date(); agora.setMinutes(0, 0, 0);
+  const atual = previsao.horas.find((x) => x.data.getTime() === agora.getTime());
+  if (atual) previsao.atual.mm = atual.mm;
+  previsao.consenso = series.length;
+  return previsao;
+}
+
+/** Hora com chuva: mediana dos modelos ≥ 0,5 mm/h e chance de pelo menos 30% (quando informada). */
+export function horaComChuva(h) {
+  if (h.mm < LIMIAR_CHUVA) return false;
+  return h.chance == null || h.chance >= 30;
 }

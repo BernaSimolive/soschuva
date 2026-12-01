@@ -2,6 +2,8 @@
 // em volta do local (uma única chamada com várias coordenadas) e guarda a chuva prevista
 // hora a hora nas próximas 12 horas. O mapa desenha isso como uma mancha suave animada.
 
+import { LIMIAR_CHUVA } from './previsao.js';
+
 const API = 'https://api.open-meteo.com/v1/forecast';
 export const LIMITE_FORTE = 10;   // mm/h — chuva forte na escala do INMET
 export const HORAS = 12;          // linha do tempo: agora + 11 horas
@@ -30,7 +32,7 @@ export async function buscarAreaDeChuva(lat, lon, agora = new Date()) {
   const p = new URLSearchParams({
     latitude: grade.pontos.map((g) => g.lat.toFixed(3)).join(','),
     longitude: grade.pontos.map((g) => g.lon.toFixed(3)).join(','),
-    hourly: 'precipitation,wind_speed_10m,wind_direction_10m',
+    hourly: 'precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m',
     timezone: 'America/Sao_Paulo',
     forecast_days: '2',
   });
@@ -51,8 +53,12 @@ export async function buscarAreaDeChuva(lat, lon, agora = new Date()) {
   const idx = horas.map((h) => serie.indexOf(h.getTime()));
   const valores = horas.map((_, k) => grade.pontos.map((_, n) => {
     const r = json[n] || json[json.length - 1];
-    const v = idx[k] >= 0 ? r.hourly.precipitation[idx[k]] : 0;
-    return v ?? 0;
+    if (idx[k] < 0) return 0;
+    const v = r.hourly.precipitation[idx[k]] ?? 0;
+    const chance = r.hourly.precipitation_probability?.[idx[k]];
+    // mesma regra das horas: só pinta o mapa onde há chuva de fato (≥ 0,5 mm/h e chance ≥ 30%)
+    if (v < LIMIAR_CHUVA || (chance != null && chance < 30)) return 0;
+    return v;
   }));
   // vento de cada ponto em cada hora, como vetor (km/h para leste e para norte, sentido para onde sopra)
   const vento = horas.map((_, k) => grade.pontos.map((_, n) => {

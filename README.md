@@ -59,6 +59,10 @@ Janela das próximas 12 horas:
 
 Escala do INMET: fraca < 2,5 mm/h; moderada 2,5–10; forte 10–50; muito forte ≥ 50.
 
+Quando a hora não chega a ter chuva, o rótulo vem da chance de chuva, para não mostrar "Sem chuva" ao lado de 50%: menos de 20% **Sem chuva**; 20–39% **Pouca chance**; 40–59% **Pode chover**; 60% ou mais **Chuva provável**. O painel recolhido mostra, nesse caso, "65% de chance às 21h".
+
+A mancha azul de chuva no mapa segue a mesma regra: só aparece onde a previsão tem pelo menos 0,5 mm/h **e** 30% de chance; garoa ou chuva de baixa chance não pinta o mapa.
+
 Uma hora só conta como "com chuva" (para "Chuva às 16h · 70%" e "Chove até 18h") quando a mediana dos modelos é de pelo menos 0,5 mm/h e a chance de chuva é de pelo menos 30%.
 
 ## Dados e APIs (todas públicas e gratuitas, sem chave)

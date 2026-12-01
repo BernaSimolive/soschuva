@@ -792,3 +792,11 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
 .resumo-mini { gap: 8px; }
 @media (max-width: 400px) { .resumo-mini { font-size: 0.875rem; gap: 6px; padding: 0 24px 0 4px; } .resumo-mini .m-int { padding: 3px 7px; } }
 .horas--rolagem .hora .pct { display: inline-flex; align-items: center; gap: 2px; font-size: 0.6875rem; font-weight: 700; color: #1D4ED8; }
+
+/* Chance de chuva sem volume relevante: tons claros, sem competir com a escala do INMET */
+.hora[data-nivel="pouca"], .selo[data-nivel="pouca"], .resumo-mini .m-int[data-nivel="pouca"] { background: #F1F5F9; }
+.hora[data-nivel="possivel"], .selo[data-nivel="possivel"], .resumo-mini .m-int[data-nivel="possivel"],
+.bloco[data-nivel="possivel"], .bloco--branco[data-nivel="possivel"] { background: #EEF4FF; }
+.hora[data-nivel="provavel"], .selo[data-nivel="provavel"], .resumo-mini .m-int[data-nivel="provavel"],
+.bloco[data-nivel="provavel"], .bloco--branco[data-nivel="provavel"] { background: var(--chuva-fraca); }
+.barra[data-nivel="possivel"], .barra[data-nivel="provavel"] { background: var(--barra-fraca); opacity: .6; }

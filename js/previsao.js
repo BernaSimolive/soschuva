@@ -6,13 +6,47 @@ const API = 'https://api.open-meteo.com/v1/forecast';
 const API_RESERVA = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const VALIDADE_MS = 10 * 60 * 1000; // reaproveita a previsão por 10 minutos
 
-/** Escala de intensidade do INMET (mm/h). */
-export function classificarChuva(mmh) {
-  if (mmh >= 50) return { nivel: 'muito-forte', rotulo: 'Muito forte' };
-  if (mmh >= 10) return { nivel: 'forte', rotulo: 'Forte' };
-  if (mmh >= 2.5) return { nivel: 'moderada', rotulo: 'Moderada' };
-  if (mmh > 0) return { nivel: 'fraca', rotulo: 'Fraca' };
-  return { nivel: 'sem', rotulo: 'Sem chuva' };
+/**
+ * Classifica a chuva de uma hora. Quando a hora "tem chuva" (mediana ≥ 0,5 mm/h e chance ≥ 30%),
+ * usa a escala de intensidade do INMET. Quando não tem, usa a chance de chuva, para não dizer
+ * "Sem chuva" numa hora com 50% de chance:
+ *   < 20% Sem chuva · 20–39% Pouca chance · 40–59% Pode chover · ≥ 60% Chuva provável
+ * `curto` é a versão para os botões das horas.
+ */
+export function classificarChuva(mmh, chance = null) {
+  if (chance != null && !(mmh >= LIMIAR_CHUVA && chance >= 30)) return classificarChance(chance);
+  if (mmh >= 50) return { nivel: 'muito-forte', rotulo: 'Muito forte', curto: 'Muito forte' };
+  if (mmh >= 10) return { nivel: 'forte', rotulo: 'Forte', curto: 'Forte' };
+  if (mmh >= 2.5) return { nivel: 'moderada', rotulo: 'Moderada', curto: 'Moderada' };
+  if (mmh > 0) return { nivel: 'fraca', rotulo: 'Fraca', curto: 'Fraca' };
+  return { nivel: 'sem', rotulo: 'Sem chuva', curto: 'Sem chuva' };
+}
+
+export function classificarChance(chance) {
+  if (chance >= 60) return { nivel: 'provavel', rotulo: 'Chuva provável', curto: 'Provável', porChance: true };
+  if (chance >= 40) return { nivel: 'possivel', rotulo: 'Pode chover', curto: 'Possível', porChance: true };
+  if (chance >= 20) return { nivel: 'pouca', rotulo: 'Pouca chance', curto: 'Pouca', porChance: true };
+  return { nivel: 'sem', rotulo: 'Sem chuva', curto: 'Sem chuva', porChance: true };
+}
+
+/**
+ * Classe de um período (várias horas): se alguma hora tem chuva, a intensidade do pico;
+ * senão, a maior chance do período. Retorna também a hora de referência.
+ */
+export function classificarPeriodo(horas) {
+  if (!horas.length) return { ...classificarChuva(0), hora: null };
+  const comChuva = horas.filter(horaComChuva);
+  if (comChuva.length) {
+    const pico = comChuva.reduce((a, h) => (h.mm > a.mm ? h : a));
+    return { ...classificarChuva(pico.mm), hora: pico };
+  }
+  const comChance = horas.filter((h) => h.chance != null);
+  if (!comChance.length) {
+    const pico = horas.reduce((a, h) => (h.mm > a.mm ? h : a));
+    return { ...classificarChuva(pico.mm), hora: pico };
+  }
+  const maior = comChance.reduce((a, h) => (h.chance > a.chance ? h : a));
+  return { ...classificarChance(maior.chance), hora: maior };
 }
 
 export const formatarMm = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')} mm`;
@@ -209,7 +243,16 @@ export function quandoChove(previsao, agora = new Date()) {
     return { texto: `Chove até ${formatarHora(d)}${d.toDateString() === hoje ? '' : ' amanhã'}`, chovendo: true };
   }
   const prox = horas.find(horaComChuva);
-  if (!prox) return { texto: 'Sem chuva em 24 h', chovendo: false };
+  if (!prox) {
+    // nenhuma hora com chuva de fato: fala da maior chance, para não contradizer a porcentagem
+    const maior = horas.filter((h) => h.chance != null).reduce((a, h) => (!a || h.chance > a.chance ? h : a), null);
+    if (maior && maior.chance >= 40) {
+      const q = maior.data.toDateString() === hoje ? `às ${formatarHora(maior.data)}` : `amanhã ${formatarHora(maior.data)}`;
+      return { texto: `${maior.chance}% de chance ${q}`, chovendo: false, hora: maior };
+    }
+    if (maior && maior.chance >= 20) return { texto: 'Pouca chance em 24 h', chovendo: false };
+    return { texto: 'Sem chuva em 24 h', chovendo: false };
+  }
   const quando = prox.data.toDateString() === hoje ? `às ${formatarHora(prox.data)}` : `amanhã ${formatarHora(prox.data)}`;
   return { texto: `Chuva ${quando}${pct(prox)}`, chovendo: false, hora: prox };
 }

@@ -5,9 +5,9 @@ const RESOLUCAO = 160; // pixels do desenho; o navegador ainda suaviza ao amplia
 
 // mm/h → cor. Escala em tons de azul, do mais claro (fraca) ao anil (muito forte).
 const ESCALA = [
-  [0.1, [190, 225, 255, 0]],
-  [0.4, [170, 214, 255, 0.32]],
-  [1.2, [125, 186, 250, 0.46]],
+  [0.5, [190, 225, 255, 0]], // abaixo de 0,5 mm/h não pinta nada (garoa ou "chuva" de modelo isolado)
+  [0.8, [170, 214, 255, 0.32]],
+  [1.5, [125, 186, 250, 0.46]],
   [2.5, [80, 150, 242, 0.56]],
   [6, [45, 110, 235, 0.64]],
   [10, [30, 78, 216, 0.72]],

@@ -1,7 +1,7 @@
 // Tela 3 — Previsão completa (Hoje / Amanhã / 7 dias)
 import { icones } from '../icones.js';
 import { obterContexto, ligarAbas } from '../dados.js';
-import { classificarChuva, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js';
+import { classificarChuva, classificarPeriodo, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const coresRisco = { alto: ['aviso--alto', '#991B1B'], medio: ['aviso--medio', '#92400E'], baixo: ['aviso--baixo', '#166534'] };
@@ -81,7 +81,7 @@ export function render(app, { estado }) {
           <span class="guia" style="bottom:${(10 / ESCALA_MAX) * ALTURA_UTIL}%"><span>forte · 10</span></span>
           <span class="guia guia--fraca" style="bottom:${(2.5 / ESCALA_MAX) * ALTURA_UTIL}%"><span>moderada · 2,5</span></span>
           ${horas.map((h) => {
-            const c = classificarChuva(h.mm);
+            const c = classificarChuva(h.mm, h.chance);
             const alt = h.mm > 0 ? Math.max(4, (Math.min(h.mm, ESCALA_MAX) / ESCALA_MAX) * ALTURA_UTIL) : 1.5;
             return `<div class="barra-col"><span class="barra-valor">${h.mm > 0 ? String(Math.round(h.mm * 10) / 10).replace('.', ',') : ''}</span><span class="barra" data-nivel="${c.nivel}" style="height:${alt}%"></span></div>`;
           }).join('')}
@@ -97,7 +97,7 @@ export function render(app, { estado }) {
       <table class="tabela">
         <thead><tr><th scope="col">Hora</th><th scope="col">Temp.</th><th scope="col">Chance</th><th scope="col">Volume</th><th scope="col">Intensidade</th></tr></thead>
         <tbody>${horas.map((h) => {
-          const c = classificarChuva(h.mm);
+          const c = classificarChuva(h.mm, h.chance);
           return `<tr><th scope="row">${formatarHora(h.data)}</th><td>${Math.round(h.temp)}°</td><td class="azul">${h.chance != null ? `${h.chance}%` : '–'}</td><td><strong>${mm(h.mm)}</strong></td><td><span class="selo" data-nivel="${c.nivel}">${c.rotulo}</span></td></tr>`;
         }).join('')}</tbody>
       </table></section>`;
@@ -109,8 +109,8 @@ export function render(app, { estado }) {
     return `<section class="cartao cartao--tabela" aria-labelledby="t-semana">
       <h2 id="t-semana" class="visualmente-oculto">Próximos 7 dias</h2>
       <ul class="lista-dias">${p.dias.map((d) => {
-        const picoDia = Math.max(0, ...p.horas.filter((h) => h.data.toDateString() === d.data.toDateString()).map((h) => h.mm));
-        const c = classificarChuva(picoDia);
+        const doDia = p.horas.filter((h) => h.data.toDateString() === d.data.toDateString());
+        const c = doDia.length ? classificarPeriodo(doDia) : classificarChuva(d.mm, d.chance);
         const nome = d.data.toDateString() === hoje ? 'Hoje' : DIAS[d.data.getDay()];
         const data = `${String(d.data.getDate()).padStart(2, '0')}/${String(d.data.getMonth() + 1).padStart(2, '0')}`;
         return `<li class="dia"><span class="dia-nome"><strong>${nome}</strong><span>${data}</span></span>
@@ -136,10 +136,10 @@ export function render(app, { estado }) {
     let html = bannerRisco();
     if (abaAtual === 'semana') {
       const total = p.dias.reduce((s, d) => s + d.mm, 0);
-      const picoSemana = Math.max(0, ...p.horas.map((h) => h.mm));
-      const cls = classificarChuva(picoSemana);
+      const cls = classificarPeriodo(p.horas.filter((h) => h.data >= agora));
+      const picoSemana = cls.porChance ? 0 : (cls.hora?.mm ?? 0);
       html += `<div class="resumo">${blocoResumo('Temperatura', `${Math.round(Math.max(...p.dias.map((d) => d.max)))}°`, `mín ${Math.round(Math.min(...p.dias.map((d) => d.min)))}° na semana`)}
-        ${blocoResumo('Volume', mm(total), 'em 7 dias')}${blocoResumo('Pico', cls.rotulo, picoSemana > 0 ? `até ${mm(picoSemana)}/h` : 'sem chuva', cls.nivel)}</div>`;
+        ${blocoResumo('Volume', mm(total), 'em 7 dias')}${blocoResumo('Pico', cls.rotulo, picoSemana > 0 ? `até ${mm(picoSemana)}/h` : (cls.porChance && cls.hora ? `chance máx. ${cls.hora.chance}%` : 'sem chuva'), cls.nivel)}</div>`;
       html += secaoChances() + secaoSemana();
     } else {
       const dia = new Date(agora);
@@ -149,12 +149,12 @@ export function render(app, { estado }) {
       if (abaAtual === 'amanha') horas = horas.filter((_, i) => i % 2 === 0); // de 2 em 2 horas
       horas = horas.slice(0, 12);
       const total = horas.reduce((s, h) => s + h.mm, 0);
-      const pico = horas.reduce((a, h) => (h.mm > a.mm ? h : a), horas[0]);
-      const cls = classificarChuva(pico.mm);
+      const cls = classificarPeriodo(horas);
+      const pico = cls.hora || horas[0];
       const diaPrev = p.dias.find((d) => d.data.toDateString() === dia.toDateString()) || p.dias[0];
       html += `<div class="resumo">${blocoResumo('Temperatura', `${Math.round(abaAtual === 'hoje' ? p.atual.temp : diaPrev.max)}°`, `máx ${Math.round(diaPrev.max)}° · mín ${Math.round(diaPrev.min)}°`)}
         ${blocoResumo('Volume', mm(total), abaAtual === 'hoje' ? 'até o fim do dia' : 'previsto amanhã')}
-        ${blocoResumo('Pico', cls.rotulo, pico.mm > 0 ? `às ${formatarHora(pico.data)} · ${mm(pico.mm)}/h` : 'sem chuva', cls.nivel)}</div>`;
+        ${blocoResumo('Pico', cls.rotulo, cls.porChance ? (cls.nivel === 'sem' ? 'chance baixa' : `${pico.chance}% às ${formatarHora(pico.data)}`) : (pico.mm > 0 ? `às ${formatarHora(pico.data)} · ${mm(pico.mm)}/h` : 'sem chuva'), cls.nivel)}</div>`;
       html += secaoVento(horas, abaAtual === 'hoje' ? p.atual : null) + secaoChances() + secaoGrafico(horas) + secaoTabela(horas);
     }
     painel.innerHTML = html + legenda;

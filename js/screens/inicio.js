@@ -2,7 +2,7 @@
 import { icones } from '../icones.js';
 import { acompanharPosicao } from '../localizacao.js';
 import {
-  buscarPrevisao, ultimaPrevisaoSalva, classificarChuva, proximasHoras, horasDeHoje,
+  buscarPrevisao, ultimaPrevisaoSalva, classificarChuva, classificarPeriodo, proximasHoras, horasDeHoje,
   formatarMm, formatarHora, formatarHorario, quandoChove, classificarVento, direcaoDoVento,
 } from '../previsao.js';
 import { carregarZonas, situacaoNaZona, RAIO_ZONA_M } from '../zonas.js';
@@ -406,11 +406,13 @@ export function render(app, { estado, params = {} }) {
     $('#r-temp').textContent = `${Math.round(previsao.atual.temp)}°`;
     $('#r-temp-nota').textContent = `máx ${Math.round(dia.max)}° · mín ${Math.round(dia.min)}°`;
     const prox = proximasHoras(previsao, 6);
-    const pico = Math.max(0, ...prox.map((h) => h.mm));
-    const cls = classificarChuva(pico);
+    const cls = classificarPeriodo(prox);
     $('#r-int').textContent = cls.rotulo;
     $('#bloco-int').dataset.nivel = cls.nivel;
-    $('#r-int-nota').textContent = pico > 0 ? `até ${formatarMm(pico)}/h` : 'escala INMET';
+    $('#bloco-int .rotulo').textContent = cls.porChance ? 'Chuva' : 'Intensidade';
+    $('#r-int-nota').textContent = cls.porChance
+      ? (cls.hora ? `${cls.hora.chance}% de chance às ${formatarHora(cls.hora.data)}` : 'próximas 6 h')
+      : (cls.hora?.mm > 0 ? `até ${formatarMm(cls.hora.mm)}/h` : 'escala INMET');
     $('#r-vol').textContent = formatarMm(hoje.reduce((s, h) => s + h.mm, 0)).replace(',0 ', ' ');
     $('#r-vol-nota').textContent = dia.chance != null ? `chance máx. ${dia.chance}%` : '';
     $('#m-temp').textContent = `${Math.round(previsao.atual.temp)}°`;
@@ -426,10 +428,10 @@ export function render(app, { estado, params = {} }) {
     alca.dataset.resumo = `: ${Math.round(previsao.atual.temp)} graus, chuva ${cls.rotulo.toLowerCase()}, ${quandoChove(previsao).texto.toLowerCase()}`;
     rotularAlca();
     $('#horas').innerHTML = proximasHoras(previsao, 12).map((h, k) => {
-      const c = classificarChuva(h.mm);
+      const c = classificarChuva(h.mm, h.chance);
       const hora = k === 0 ? 'Agora' : formatarHora(h.data);
       const chance = h.chance != null ? `${h.chance}%` : '';
-      return `<li><button type="button" class="hora" data-k="${k}" data-nivel="${c.nivel}" aria-pressed="${k === quadro}" aria-label="${hora}: ${formatarMm(h.mm)}, chuva ${c.rotulo.toLowerCase()}${chance ? `, chance de ${chance}` : ''}. Ver no mapa"><span class="h">${hora}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.rotulo}</span>${chance ? `<span class="pct"><svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M4.5 0.5S1 4.6 1 7a3.5 3.5 0 0 0 7 0C8 4.6 4.5.5 4.5.5z" fill="currentColor"/></svg>${chance}</span>` : ''}</button></li>`;
+      return `<li><button type="button" class="hora" data-k="${k}" data-nivel="${c.nivel}" aria-pressed="${k === quadro}" aria-label="${hora}: ${formatarMm(h.mm)}, chuva ${c.rotulo.toLowerCase()}${chance ? `, chance de ${chance}` : ''}. Ver no mapa"><span class="h">${hora}</span><strong>${formatarMm(h.mm).replace(',0 ', ' ')}</strong><span class="n">${c.curto}</span>${chance ? `<span class="pct"><svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M4.5 0.5S1 4.6 1 7a3.5 3.5 0 0 0 7 0C8 4.6 4.5.5 4.5.5z" fill="currentColor"/></svg>${chance}</span>` : ''}</button></li>`;
     }).join('');
   }
 

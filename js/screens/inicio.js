@@ -331,7 +331,7 @@ export function render(app, { estado, params = {} }) {
   observador.observe(conteudo);
   // no computador o painel lateral começa logo abaixo da busca e do aviso de risco
   const telaMapa = $('.tela--mapa'), topo = $('.mapa-topo');
-  const observaTopo = new ResizeObserver(() => telaMapa.style.setProperty('--altura-topo', `${topo.offsetTop + topo.offsetHeight}px`));
+  const observaTopo = new ResizeObserver(() => telaMapa.style.setProperty('--altura-topo-h', `${topo.offsetHeight}px`));
   if (topo) observaTopo.observe(topo);
   function alternarLateral(abrir) {
     abrirPainel(abrir);

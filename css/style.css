@@ -532,7 +532,9 @@ fieldset { margin: 0; border: none; padding: 0; min-width: 0; }
   .tela--mapa.tela--sem-sinal .mapa-topo { top: 56px; }
   .tela--mapa .painel-inferior { left: 0; right: auto; width: 420px; padding: 8px 20px 20px; border-radius: 0; box-shadow: none; background: transparent; }
   .tela--mapa .painel-inferior .alca-botao { display: none; }
-  .tela--mapa .painel-inferior { transform: none; top: calc(var(--altura-topo, 140px) + 4px); bottom: 0; overflow-y: auto; transition: top .25s; }
+  .tela--mapa .painel-inferior { transform: none; top: calc(20px + var(--altura-topo-h, 120px) + 4px); bottom: 0; overflow-y: auto; transition: top .25s; }
+  /* com a faixa de "sem sinal" o topo desce; a altura vem só do tamanho do topo, então o F5 não sobrepõe mais */
+  .tela--mapa.tela--sem-sinal .painel-inferior { top: calc(56px + var(--altura-topo-h, 120px) + 4px); }
   .tela--mapa .botoes-flutuantes { bottom: 32px; right: 20px; }
   .tela--mapa .maplibregl-ctrl-bottom-right { bottom: 0; }
   .tela--mapa .painel-camadas { transform-origin: top right; }

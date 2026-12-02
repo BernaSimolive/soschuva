@@ -908,3 +908,21 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
   .tela--mapa.tela--lateral-recolhida .painel-conteudo { display: none; }
   .tela--mapa.tela--lateral-recolhida .resumo-mini .chevron { transform: rotate(-90deg); }
 }
+
+/* recolhido: busca, camadas e risco viram uma coluna de ícones redondos (como os botões do canto direito) */
+@media (min-width: 1024px) {
+  .tela--mapa.tela--lateral-recolhida .mapa-topo { width: 48px; gap: 10px; }
+  .tela--lateral-recolhida .barra-busca { flex-direction: column; gap: 10px; }
+  .tela--lateral-recolhida .barra-busca .botao-redondo { width: 48px; height: 48px; }
+  .tela--lateral-recolhida .pilula-busca { order: 1; width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 50%; flex: 0 0 auto; }
+  .tela--lateral-recolhida #botao-camadas { order: 2; }
+  .tela--lateral-recolhida .pilula-textos,
+  .tela--lateral-recolhida .vendo-local, .tela--lateral-recolhida .faixa-simulacao { display: none; }
+  .tela--lateral-recolhida .cartao-risco { width: 48px; height: 48px; border-radius: 50%; }
+  .tela--lateral-recolhida .risco-cabeca { width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; }
+  .tela--lateral-recolhida .risco-cabeca .chevron, .tela--lateral-recolhida .risco-detalhe { display: none; }
+  .tela--lateral-recolhida #risco-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* a barra-resumo cresce com o texto em vez de cortar com reticências */
+  .tela--mapa.tela--lateral-recolhida .painel-inferior { width: auto; min-width: 380px; max-width: calc(100% - 140px); }
+  .tela--lateral-recolhida .resumo-mini #m-vol { overflow: visible; text-overflow: clip; white-space: nowrap; }
+}

@@ -60,7 +60,7 @@ export function render(app, { estado, params = {} }) {
     <div class="mapa-topo">
       <div class="barra-busca">
         <button type="button" class="botao-redondo" id="abrir-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-lateral">${iconeMenu}</button>
-        <a class="pilula-busca" href="#/busca" aria-label="Buscar outro local">
+        <a class="pilula-busca" href="#/busca" aria-label="Buscar outro local" title="Buscar outro local">
           ${icones.busca('#334E68')}
           <span class="pilula-textos">
             <strong id="nome-local">Sua localização</strong>
@@ -340,6 +340,11 @@ export function render(app, { estado, params = {} }) {
     setTimeout(() => { mapa.redimensionar(); window.dispatchEvent(new Event('resize')); }, semMovimento() ? 0 : 320);
   }
   $('#botao-lateral').addEventListener('click', () => alternarLateral(lateralRecolhida));
+  // recolhido, o ícone de risco abre o painel (com o risco por extenso) em vez do detalhe
+  $('#risco-cabeca').addEventListener('click', (e) => {
+    if (!(largo.matches && lateralRecolhida)) return;
+    e.stopImmediatePropagation(); alternarLateral(true);
+  }, { capture: true });
   largo.addEventListener?.('change', () => abrirPainel(largo.matches ? !lateralRecolhida : painelAberto, false));
   abrirPainel(largo.matches ? !lateralRecolhida : false, false);
 

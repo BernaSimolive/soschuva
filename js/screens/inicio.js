@@ -276,7 +276,7 @@ export function render(app, { estado, params = {} }) {
   let painelAberto = false;
   let deslocamento = 0;
   // no computador a coluna lateral pode ser recolhida: fica só a barra-resumo, como no celular
-  let lateralRecolhida = ler('lateral-recolhida', false) === true;
+  let lateralRecolhida = false; // sempre abre com o painel aberto
   const alturaConteudo = () => conteudo.offsetHeight + 12; // + gap
   function aplicarDeslocamento(d, animar = true) {
     deslocamento = largo.matches ? 0 : Math.max(0, Math.min(d, alturaConteudo()));
@@ -335,7 +335,6 @@ export function render(app, { estado, params = {} }) {
   if (topo) observaTopo.observe(topo);
   function alternarLateral(abrir) {
     abrirPainel(abrir);
-    gravar('lateral-recolhida', !abrir);
     // o mapa muda de largura: recalcula depois da animação (e o vento acompanha)
     setTimeout(() => { mapa.redimensionar(); window.dispatchEvent(new Event('resize')); }, semMovimento() ? 0 : 320);
   }

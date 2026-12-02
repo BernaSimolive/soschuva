@@ -9,8 +9,8 @@ Sistema web **mobile first** de monitoramento do clima. Mostra a criticidade da 
 Projeto A3 · Usabilidade, Desenvolvimento Web, Mobile e Jogos · Universidade São Judas Tadeu (Butantã)
 Professor: Lucio Ferreira Santana
 
-| Integrante | Papel |
-|---|---|
+| Integrante | 
+|---|
 | Bernardo Simonet Oliveira | 
 | André Marques Ferreira | 
 | Maida Alejandra Chaparro Insaurralde |

@@ -1,10 +1,10 @@
 // Tela 7 — Acessibilidade e dados (preferências, LGPD e fontes)
-import { icones } from '../icones.js?v=27';
-import { ler, gravar, apagarTudo } from '../store.js?v=27';
+import { icones } from '../icones.js?v=28';
+import { ler, gravar, apagarTudo } from '../store.js?v=28';
 
 const TAMANHOS = [['normal', 'Normal', 16], ['grande', 'Grande', 20], ['muito-grande', 'Muito grande', 24]];
 const FONTES = [
-  ['OM', 'Open-Meteo', 'Previsão hora a hora: chuva e temperatura (média de 5 modelos globais), chance de chuva, temperatura e vento.'],
+  ['OM', 'Open-Meteo', 'Previsão hora a hora: chuva e temperatura (média ponderada de 5 modelos), chance de chuva, temperatura e vento.'],
   ['MN', 'MET Norway', 'Previsão reserva, usada quando a Open-Meteo não responde.'],
   ['IN', 'INMET', 'Escala que classifica a chuva em fraca, moderada, forte e muito forte.'],
   ['OSM', 'OpenStreetMap', 'Mapa de ruas e cursos d’água usados para estimar as zonas de alagamento.'],

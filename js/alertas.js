@@ -1,9 +1,9 @@
 // Alertas do SOSChuva: preferências, histórico e disparo.
 // Os avisos aparecem dentro do próprio SOSChuva (descem no topo da tela e o celular vibra).
 // Enquanto o app está aberto, a tela do mapa confere o risco a cada 30 minutos.
-import { ler, gravar } from './store.js?v=27';
-import { formatarHora } from './previsao.js?v=27';
-import { mostrarBanner } from './banner.js?v=27';
+import { ler, gravar } from './store.js?v=28';
+import { formatarHora } from './previsao.js?v=28';
+import { mostrarBanner } from './banner.js?v=28';
 
 export const INTERVALO_MIN = 30;
 

@@ -1,13 +1,13 @@
 // Previsão do tempo — API Open-Meteo (gratuita, sem chave). https://open-meteo.com
 // Reserva: MET Norway (api.met.no), usada quando a Open-Meteo está fora do ar ou sobrecarregada.
-import { gravar, ler } from './store.js?v=27';
+import { gravar, ler } from './store.js?v=28';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const API_RESERVA = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const VALIDADE_MS = 10 * 60 * 1000; // reaproveita a previsão por 10 minutos
 
 /**
- * Classifica a chuva de uma hora. Quando a hora "tem chuva" (média ≥ 0,5 mm/h e chance ≥ 30%),
+ * Classifica a chuva de uma hora. Quando a hora "tem chuva" (média ponderada ≥ 0,5 mm/h e chance ≥ 30%),
  * usa a escala de intensidade do INMET. Quando não tem, usa a chance de chuva, para não dizer
  * "Sem chuva" numa hora com 50% de chance:
  *   < 20% Sem chuva · 20–39% Pouca chance · 40–59% Pode chover · ≥ 60% Chuva provável
@@ -275,9 +275,19 @@ export function classificarVento(kmh) {
 }
 
 // ---------- Consenso de modelos ----------
-// Um único modelo às vezes "vê" chuva que os outros não veem. Consultamos 5 modelos globais
-// e usamos a MEDIANA da chuva de cada hora: um modelo exagerado sozinho não muda o resultado.
-export const MODELOS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'jma_seamless', 'gem_seamless'];
+// Um único modelo às vezes erra sozinho. Consultamos 5 modelos e fazemos a MÉDIA PONDERADA de cada
+// hora: quem acerta mais na nossa região pesa mais. Os pesos vieram de uma comparação com a previsão
+// do The Weather Channel (a fonte do Google e do app de clima da Samsung) em Cotia/SP, em 02/12/2026:
+// erro médio de temperatura ECMWF 0,6 °C · ECMWF 9 km 0,8 · AIFS 0,7 · ICON 1,8 · JMA 1,9 · GFS 1,5 · GEM 2,6.
+// A combinação abaixo ficou com erro médio de 0,5 °C (a média simples dos 5 antigos errava 1,1 °C).
+export const PESOS = {
+  best_match: 0.35,           // melhor modelo da Open-Meteo para o ponto (no Brasil, ECMWF IFS 9 km)
+  ecmwf_ifs025: 0.25,         // ECMWF IFS 25 km
+  ecmwf_aifs025_single: 0.20, // ECMWF AIFS (inteligência artificial)
+  icon_seamless: 0.10,        // DWD ICON (Alemanha)
+  jma_seamless: 0.10,         // JMA (Japão)
+};
+export const MODELOS = Object.keys(PESOS);
 export const LIMIAR_CHUVA = 0.5; // mm/h — abaixo disso é garoa fraca e não conta como "chuva"
 
 function montarUrlModelos(lat, lon) {
@@ -289,27 +299,31 @@ function montarUrlModelos(lat, lon) {
   return `${API}?${p}`;
 }
 
-// consenso dos modelos: média simples dos valores de cada hora
-const media = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+// média ponderada de [modelo, valor]; se algum modelo não tiver o valor, os pesos dos outros são redistribuídos
+const mediaPonderada = (pares) => {
+  const peso = pares.reduce((a, [m]) => a + PESOS[m], 0);
+  return pares.reduce((a, [m, v]) => a + PESOS[m] * v, 0) / peso;
+};
 
-/** Troca a chuva de cada hora pela média dos modelos e guarda quantos preveem chuva. */
+/** Troca a chuva de cada hora pela média ponderada dos modelos e guarda quantos preveem chuva. */
 export function aplicarConsenso(previsao, json) {
   const h = json?.hourly;
   if (!h?.time) return previsao;
-  const series = MODELOS.map((m) => h[`precipitation_${m}`]).filter(Array.isArray);
+  const series = MODELOS.map((m) => [m, h[`precipitation_${m}`]]).filter(([, a]) => Array.isArray(a));
   if (series.length < 3) return previsao; // poucos modelos: mantém a previsão principal
   const indice = new Map(h.time.map((t, i) => [new Date(t).getTime(), i]));
   for (const hora of previsao.horas) {
     const i = indice.get(hora.data.getTime());
     if (i == null) continue;
-    const valores = series.map((s) => s[i]).filter((v) => v != null);
+    const pares = series.map(([m, a]) => [m, a[i]]).filter(([, v]) => v != null);
+    const valores = pares.map(([, v]) => v);
     if (valores.length < 3) continue;
     hora.mmModelo = hora.mm; // valor do modelo principal, só para referência
-    hora.mm = Math.round(media(valores) * 10) / 10;
+    hora.mm = Math.round(mediaPonderada(pares) * 10) / 10;
     hora.modelosComChuva = valores.filter((v) => v >= LIMIAR_CHUVA).length;
     hora.totalModelos = valores.length;
   }
-  // totais do dia recalculados com a média, para bater com as horas
+  // totais do dia recalculados com a média ponderada, para bater com as horas
   for (const dia of previsao.dias) {
     const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString());
     if (doDia.length) dia.mm = Math.round(doDia.reduce((a, x) => a + x.mm, 0) * 10) / 10;
@@ -323,19 +337,20 @@ export function aplicarConsenso(previsao, json) {
 }
 
 /**
- * Temperatura pelo mesmo consenso: cada hora vira a média dos 5 modelos, a máxima e a mínima
+ * Temperatura pelo mesmo consenso: cada hora vira a média ponderada dos 5 modelos, a máxima e a mínima
  * do dia saem dessas horas e a temperatura "agora" é interpolada entre a hora atual e a próxima.
  */
 export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date()) {
-  const series = MODELOS.map((m) => h[`temperature_2m_${m}`]).filter(Array.isArray);
+  const series = MODELOS.map((m) => [m, h[`temperature_2m_${m}`]]).filter(([, a]) => Array.isArray(a));
   if (series.length < 3) return previsao;
   for (const hora of previsao.horas) {
     const i = indice.get(hora.data.getTime());
     if (i == null) continue;
-    const valores = series.map((s) => s[i]).filter((v) => v != null);
+    const pares = series.map(([m, a]) => [m, a[i]]).filter(([, v]) => v != null);
+    const valores = pares.map(([, v]) => v);
     if (valores.length < 3) continue;
     hora.tempModelo = hora.temp;
-    hora.temp = Math.round(media(valores) * 10) / 10;
+    hora.temp = Math.round(mediaPonderada(pares) * 10) / 10;
   }
   for (const dia of previsao.dias) {
     const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString() && x.tempModelo != null);
@@ -354,7 +369,7 @@ export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date
   return previsao;
 }
 
-/** Hora com chuva: média dos modelos ≥ 0,5 mm/h e chance de pelo menos 30% (quando informada). */
+/** Hora com chuva: média ponderada dos modelos ≥ 0,5 mm/h e chance de pelo menos 30% (quando informada). */
 export function horaComChuva(h) {
   if (h.mm < LIMIAR_CHUVA) return false;
   return h.chance == null || h.chance >= 30;

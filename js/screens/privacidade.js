@@ -1,5 +1,5 @@
 // Política de Privacidade (LGPD) — linguagem simples
-import { icones } from '../icones.js?v=27';
+import { icones } from '../icones.js?v=28';
 
 export function render(app) {
   app.innerHTML = `

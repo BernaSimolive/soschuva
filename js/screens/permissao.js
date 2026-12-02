@@ -1,7 +1,7 @@
 // Tela 1 — Permissão de localização (consentimento LGPD)
-import { icones, ilustracaoPermissao } from '../icones.js?v=27';
-import { gravar } from '../store.js?v=27';
-import { pedirPosicao } from '../localizacao.js?v=27';
+import { icones, ilustracaoPermissao } from '../icones.js?v=28';
+import { gravar } from '../store.js?v=28';
+import { pedirPosicao } from '../localizacao.js?v=28';
 
 export function render(app, { estado, irPara }) {
   app.innerHTML = `

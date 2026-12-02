@@ -1,23 +1,23 @@
 // Tela 2 — Início com mapa: GPS ao vivo, zonas de alagamento, risco e próximas horas.
-import { icones } from '../icones.js?v=27';
-import { acompanharPosicao } from '../localizacao.js?v=27';
+import { icones } from '../icones.js?v=28';
+import { acompanharPosicao } from '../localizacao.js?v=28';
 import {
   buscarPrevisao, ultimaPrevisaoSalva, classificarChuva, classificarPeriodo, proximasHoras, horasDeHoje,
   formatarMm, formatarHora, formatarHorario, quandoChove, classificarVento, direcaoDoVento,
-} from '../previsao.js?v=27';
-import { carregarZonas, situacaoNaZona, RAIO_ZONA_M } from '../zonas.js?v=27';
-import { calcularRisco } from '../risco.js?v=27';
-import { buscarAreaDeChuva, LIMITE_FORTE, picoDoQuadro } from '../chuva-area.js?v=27';
-import { criarCamadaChuva, GRADIENTE_LEGENDA } from '../camada-chuva.js?v=27';
-import { criarCamadaVento } from '../camada-vento.js?v=27';
-import { ler, gravar } from '../store.js?v=27';
-import { avaliarAlertas } from '../alertas.js?v=27';
-import { criarMapa } from '../mapa.js?v=27';
-import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js?v=27';
-import { notificarSimulacao, INTERVALO_MIN, testarNotificacao } from '../alertas.js?v=27';
-import { demoAtivo, painelDemoHtml } from '../demo.js?v=27';
-import { iniciarTutorial } from '../tutorial.js?v=27';
-import { VERSAO_APP } from '../versao.js?v=27';
+} from '../previsao.js?v=28';
+import { carregarZonas, situacaoNaZona, RAIO_ZONA_M } from '../zonas.js?v=28';
+import { calcularRisco } from '../risco.js?v=28';
+import { buscarAreaDeChuva, LIMITE_FORTE, picoDoQuadro } from '../chuva-area.js?v=28';
+import { criarCamadaChuva, GRADIENTE_LEGENDA } from '../camada-chuva.js?v=28';
+import { criarCamadaVento } from '../camada-vento.js?v=28';
+import { ler, gravar } from '../store.js?v=28';
+import { avaliarAlertas } from '../alertas.js?v=28';
+import { criarMapa } from '../mapa.js?v=28';
+import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js?v=28';
+import { notificarSimulacao, INTERVALO_MIN, testarNotificacao } from '../alertas.js?v=28';
+import { demoAtivo, painelDemoHtml } from '../demo.js?v=28';
+import { iniciarTutorial } from '../tutorial.js?v=28';
+import { VERSAO_APP } from '../versao.js?v=28';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;

@@ -1,6 +1,6 @@
 // Aviso animado dentro do SOSChuva (desce do topo como uma notificação do celular).
 // Aparece junto com a notificação do sistema quando o app está aberto.
-import { icones } from './icones.js?v=27';
+import { icones } from './icones.js?v=28';
 
 let atual = null;
 

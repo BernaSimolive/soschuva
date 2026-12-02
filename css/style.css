@@ -879,3 +879,32 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
   .tela--permissao .conteudo { flex: 0 0 auto; }
   .tela--permissao .acoes { margin-top: 0; }
 }
+
+/* ---- Computador: recolher a coluna lateral (fica só a barra-resumo, como no celular) ---- */
+.botao-lateral { display: none; }
+@media (min-width: 1024px) {
+  .tela--mapa::before { transition: transform .3s cubic-bezier(.22, .9, .25, 1); }
+  .tela--mapa .mapa { transition: left .3s cubic-bezier(.22, .9, .25, 1); }
+  .botao-lateral {
+    display: grid; place-items: center; position: absolute; z-index: 460; left: 420px; top: 50%;
+    width: 28px; height: 64px; margin-top: -32px; padding: 0; border: 0; border-radius: 0 14px 14px 0;
+    background: var(--branco); color: var(--texto-principal); box-shadow: 6px 0 16px rgba(15,23,42,.10); cursor: pointer;
+    transition: left .3s cubic-bezier(.22, .9, .25, 1), background .15s;
+  }
+  .botao-lateral:hover { background: #F1F5F9; }
+  .botao-lateral svg { transition: transform .3s; }
+  .tela--lateral-recolhida::before { transform: translateX(-100%); }
+  .tela--lateral-recolhida .mapa { left: 0; }
+  .tela--lateral-recolhida .botao-lateral { left: 0; }
+  .tela--lateral-recolhida .botao-lateral svg { transform: rotate(180deg); }
+  /* recolhido: a barra-resumo flutua no canto inferior esquerdo */
+  .tela--mapa.tela--lateral-recolhida .painel-inferior {
+    top: auto; bottom: 24px; left: 20px; width: 380px; padding: 6px 16px; overflow: visible;
+    background: var(--branco); border-radius: 18px; box-shadow: 0 8px 24px rgba(15,23,42,.16);
+    animation: aparecer .3s both;
+  }
+  .tela--mapa.tela--lateral-recolhida .painel-inferior .alca-botao { display: flex; margin: 0 -16px; width: calc(100% + 32px); padding: 4px 16px; cursor: pointer; }
+  .tela--mapa.tela--lateral-recolhida .painel-inferior .alca { display: none; }
+  .tela--mapa.tela--lateral-recolhida .painel-conteudo { display: none; }
+  .tela--mapa.tela--lateral-recolhida .resumo-mini .chevron { transform: rotate(-90deg); }
+}

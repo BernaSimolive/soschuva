@@ -105,6 +105,19 @@ function trocarTela() {
 window.addEventListener('hashchange', trocarTela);
 render();
 
+// Esc volta para o mapa de qualquer tela (menos a permissão, que ainda não deixou entrar).
+// Se houver algo aberto que use o Esc (janela, menu) ou um campo com texto, o Esc é dele primeiro.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const rota = rotaAtual();
+  if (!rota || rota === 'inicio' || rota === 'permissao') return;
+  const ativo = document.activeElement;
+  if (ativo?.matches?.('input, textarea') && ativo.value) return;
+  if (document.querySelector('dialog[open], [role="dialog"]:not([hidden]), [role="alertdialog"]:not([hidden])')) return;
+  e.preventDefault();
+  location.hash = '#/inicio';
+});
+
 // PWA: instala o service worker (funciona offline e permite notificações)
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {

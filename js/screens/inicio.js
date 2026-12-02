@@ -130,6 +130,10 @@ export function render(app, { estado, params = {} }) {
       </div>
     </section>
 
+    <button type="button" class="botao-lateral" id="botao-lateral" aria-controls="painel-conteudo" aria-expanded="true" aria-label="Recolher painel lateral" title="Recolher painel">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 6-6 6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
     <div id="menu-fundo" class="menu-fundo" hidden></div>
     <nav id="menu-lateral" class="menu-lateral" aria-label="Menu" hidden>
       <div class="menu-topo">
@@ -271,6 +275,8 @@ export function render(app, { estado, params = {} }) {
   const largo = matchMedia('(min-width: 1024px)');
   let painelAberto = false;
   let deslocamento = 0;
+  // no computador a coluna lateral pode ser recolhida: fica só a barra-resumo, como no celular
+  let lateralRecolhida = ler('lateral-recolhida', false) === true;
   const alturaConteudo = () => conteudo.offsetHeight + 12; // + gap
   function aplicarDeslocamento(d, animar = true) {
     deslocamento = largo.matches ? 0 : Math.max(0, Math.min(d, alturaConteudo()));
@@ -280,7 +286,11 @@ export function render(app, { estado, params = {} }) {
     tela.style.setProperty('--altura-painel', `${Math.ceil(folha.offsetHeight - deslocamento)}px`);
   }
   function abrirPainel(abrir, animar = true) {
-    painelAberto = largo.matches || abrir;
+    if (largo.matches) lateralRecolhida = !abrir;
+    painelAberto = largo.matches ? !lateralRecolhida : abrir;
+    tela.classList.toggle('tela--lateral-recolhida', largo.matches && lateralRecolhida);
+    const bl = $('#botao-lateral');
+    if (bl) { bl.setAttribute('aria-expanded', String(painelAberto)); bl.setAttribute('aria-label', painelAberto ? 'Recolher painel lateral' : 'Mostrar painel lateral'); bl.title = painelAberto ? 'Recolher painel' : 'Mostrar painel'; }
     alca.setAttribute('aria-expanded', String(painelAberto));
     rotularAlca();
     folha.classList.toggle('painel-inferior--aberto', painelAberto);
@@ -315,7 +325,7 @@ export function render(app, { estado, params = {} }) {
   };
   alca.addEventListener('pointerup', soltar);
   alca.addEventListener('pointercancel', soltar);
-  alca.addEventListener('click', () => { if (arrastou) { arrastou = false; return; } abrirPainel(!painelAberto); });
+  alca.addEventListener('click', () => { if (arrastou) { arrastou = false; return; } if (largo.matches) alternarLateral(true); else abrirPainel(!painelAberto); });
   const observador = new ResizeObserver(() => aplicarDeslocamento(painelAberto ? 0 : alturaConteudo(), false));
   observador.observe(folha);
   observador.observe(conteudo);
@@ -323,8 +333,15 @@ export function render(app, { estado, params = {} }) {
   const telaMapa = $('.tela--mapa'), topo = $('.mapa-topo');
   const observaTopo = new ResizeObserver(() => telaMapa.style.setProperty('--altura-topo', `${topo.offsetTop + topo.offsetHeight}px`));
   if (topo) observaTopo.observe(topo);
-  largo.addEventListener?.('change', () => abrirPainel(painelAberto, false));
-  abrirPainel(false, false);
+  function alternarLateral(abrir) {
+    abrirPainel(abrir);
+    gravar('lateral-recolhida', !abrir);
+    // o mapa muda de largura: recalcula depois da animação (e o vento acompanha)
+    setTimeout(() => { mapa.redimensionar(); window.dispatchEvent(new Event('resize')); }, semMovimento() ? 0 : 320);
+  }
+  $('#botao-lateral').addEventListener('click', () => alternarLateral(lateralRecolhida));
+  largo.addEventListener?.('change', () => abrirPainel(largo.matches ? !lateralRecolhida : painelAberto, false));
+  abrirPainel(largo.matches ? !lateralRecolhida : false, false);
 
   // ---------- Sinal: GPS e internet ----------
   let semInternet = simularSemSinal || !navigator.onLine;

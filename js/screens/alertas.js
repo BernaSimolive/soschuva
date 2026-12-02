@@ -1,7 +1,7 @@
 // Tela 6 — Alertas e notificações
-import { icones } from '../icones.js';
-import { lerPreferencias, gravarPreferencias, historico, testarNotificacao, INTERVALO_MIN } from '../alertas.js';
-import { formatarHorario } from '../previsao.js';
+import { icones } from '../icones.js?v=26';
+import { lerPreferencias, gravarPreferencias, historico, testarNotificacao, INTERVALO_MIN } from '../alertas.js?v=26';
+import { formatarHorario } from '../previsao.js?v=26';
 
 const TIPOS = [
   ['alto', 'Estou numa zona de risco com chuva forte', 'O aviso mais importante. Recomendamos deixar ligado.', '#F87171'],

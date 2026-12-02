@@ -143,3 +143,7 @@ vendor/maplibre  fonts/  img/
 ## Créditos e licenças
 
 Mapas e dados © colaboradores do OpenStreetMap (ODbL) · OpenFreeMap · MapLibre GL JS (BSD-3) · Open-Meteo (CC BY 4.0) · MET Norway (CC BY 4.0) · Photon/komoot · ViaCEP · Fonte Atkinson Hyperlegible (SIL OFL 1.1)
+
+### Publicar uma versão nova
+
+Antes de cada publicação, rode `python3 ferramentas/versionar.py N` (N = número da versão seguinte). O script marca `?v=N` em todos os arquivos do app, atualiza `versao.txt`, `js/versao.js` e o cache do `sw.js`. Assim nenhum cache no caminho entrega arquivos antigos, e o app que estiver numa versão velha se atualiza sozinho ao abrir. A versão aparece no fim do menu.

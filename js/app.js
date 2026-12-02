@@ -1,14 +1,14 @@
-import { VERSAO_APP } from './versao.js';
+import { VERSAO_APP } from './versao.js?v=26';
 // SOSChuva — roteador de telas (página única, rotas por #/nome)
-import { ler } from './store.js';
-import * as permissao from './screens/permissao.js';
-import * as privacidade from './screens/privacidade.js';
-import * as inicio from './screens/inicio.js';
-import * as previsao from './screens/previsao.js';
-import * as oQueFazer from './screens/o-que-fazer.js';
-import * as busca from './screens/busca.js';
-import * as alertas from './screens/alertas.js';
-import * as acessibilidade from './screens/acessibilidade.js';
+import { ler } from './store.js?v=26';
+import * as permissao from './screens/permissao.js?v=26';
+import * as privacidade from './screens/privacidade.js?v=26';
+import * as inicio from './screens/inicio.js?v=26';
+import * as previsao from './screens/previsao.js?v=26';
+import * as oQueFazer from './screens/o-que-fazer.js?v=26';
+import * as busca from './screens/busca.js?v=26';
+import * as alertas from './screens/alertas.js?v=26';
+import * as acessibilidade from './screens/acessibilidade.js?v=26';
 
 // Estado compartilhado entre telas enquanto a página está aberta (não vai para servidor).
 export const estado = {

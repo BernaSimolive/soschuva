@@ -1,6 +1,6 @@
 // Previsão do tempo — API Open-Meteo (gratuita, sem chave). https://open-meteo.com
 // Reserva: MET Norway (api.met.no), usada quando a Open-Meteo está fora do ar ou sobrecarregada.
-import { gravar, ler } from './store.js';
+import { gravar, ler } from './store.js?v=26';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const API_RESERVA = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';

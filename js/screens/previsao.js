@@ -1,7 +1,7 @@
 // Tela 3 — Previsão completa (Hoje / Amanhã / 7 dias)
-import { icones } from '../icones.js';
-import { obterContexto, ligarAbas } from '../dados.js';
-import { classificarChuva, classificarPeriodo, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js';
+import { icones } from '../icones.js?v=26';
+import { obterContexto, ligarAbas } from '../dados.js?v=26';
+import { classificarChuva, classificarPeriodo, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js?v=26';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const coresRisco = { alto: ['aviso--alto', '#991B1B'], medio: ['aviso--medio', '#92400E'], baixo: ['aviso--baixo', '#166534'] };

@@ -2,7 +2,7 @@
 //  ALTO  = dentro ou perto de zona de alagamento E chuva forte prevista (>= 10 mm/h)
 //  MÉDIO = chuva forte prevista fora da zona, OU zona de alagamento com chuva moderada (>= 2,5 mm/h)
 //  BAIXO = demais casos
-import { proximasHoras, formatarHora } from './previsao.js';
+import { proximasHoras, formatarHora } from './previsao.js?v=26';
 
 export const JANELA_HORAS = 12;
 const FORTE = 10;

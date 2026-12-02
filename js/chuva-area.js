@@ -2,7 +2,7 @@
 // em volta do local (uma única chamada com várias coordenadas) e guarda a chuva prevista
 // hora a hora nas próximas 12 horas. O mapa desenha isso como uma mancha suave animada.
 
-import { LIMIAR_CHUVA } from './previsao.js';
+import { LIMIAR_CHUVA } from './previsao.js?v=26';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 export const LIMITE_FORTE = 10;   // mm/h — chuva forte na escala do INMET

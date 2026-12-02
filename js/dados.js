@@ -1,9 +1,9 @@
 // Junta posição + previsão + zonas + risco para as telas que não têm o mapa.
-import { pedirPosicao } from './localizacao.js';
-import { buscarPrevisao, ultimaPrevisaoSalva } from './previsao.js';
-import { carregarZonas, situacaoNaZona } from './zonas.js';
-import { calcularRisco } from './risco.js';
-import { ler } from './store.js';
+import { pedirPosicao } from './localizacao.js?v=26';
+import { buscarPrevisao, ultimaPrevisaoSalva } from './previsao.js?v=26';
+import { carregarZonas, situacaoNaZona } from './zonas.js?v=26';
+import { calcularRisco } from './risco.js?v=26';
+import { ler } from './store.js?v=26';
 
 const VALIDADE_MS = 10 * 60 * 1000;
 

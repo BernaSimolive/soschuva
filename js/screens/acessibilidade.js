@@ -1,6 +1,6 @@
 // Tela 7 — Acessibilidade e dados (preferências, LGPD e fontes)
-import { icones } from '../icones.js';
-import { ler, gravar, apagarTudo } from '../store.js';
+import { icones } from '../icones.js?v=26';
+import { ler, gravar, apagarTudo } from '../store.js?v=26';
 
 const TAMANHOS = [['normal', 'Normal', 16], ['grande', 'Grande', 20], ['muito-grande', 'Muito grande', 24]];
 const FONTES = [

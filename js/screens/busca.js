@@ -1,9 +1,9 @@
 // Tela 5 — Buscar local (bairro, cidade ou CEP). Nada da busca fica salvo.
-import { icones } from '../icones.js';
-import { buscarLugares, pareceCep } from '../busca-local.js';
-import { buscarPrevisao, formatarHora } from '../previsao.js';
-import { carregarZonas, situacaoNaZona } from '../zonas.js';
-import { calcularRisco } from '../risco.js';
+import { icones } from '../icones.js?v=26';
+import { buscarLugares, pareceCep } from '../busca-local.js?v=26';
+import { buscarPrevisao, formatarHora } from '../previsao.js?v=26';
+import { carregarZonas, situacaoNaZona } from '../zonas.js?v=26';
+import { calcularRisco } from '../risco.js?v=26';
 
 const pino = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" stroke="#334E68" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" stroke="#334E68" stroke-width="2"/></svg>';
 const nuvem = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7" stroke="#1E40AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 19l-1 2M14 19l-1 2" stroke="#1E40AF" stroke-width="2" stroke-linecap="round"/></svg>';

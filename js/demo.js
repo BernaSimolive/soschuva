@@ -1,6 +1,6 @@
 // Botão de demonstração do protótipo (para gravar o vídeo da apresentação).
 // Fica escondido; aparece só se a opção secreta for ligada em Acessibilidade e dados.
-import { ler } from './store.js?v=26';
+import { ler } from './store.js?v=27';
 
 export const demoAtivo = () => ler('demo-visivel', false) === true;
 

@@ -1,7 +1,7 @@
 // Simulação de cenários de risco — só para demonstração do protótipo (vídeo/apresentação).
 // Gera previsão, zona e área de chuva fictícias em volta do ponto atual. Nada é salvo
 // e nenhuma notificação é registrada no histórico.
-import { montarGrade, HORAS, vetorDoVento } from './chuva-area.js?v=26';
+import { montarGrade, HORAS, vetorDoVento } from './chuva-area.js?v=27';
 
 export const CENARIOS = {
   'risco-alto': { rotulo: 'Risco alto', descricao: 'zona de alagamento + chuva forte' },

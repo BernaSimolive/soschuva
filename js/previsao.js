@@ -1,13 +1,13 @@
 // Previsão do tempo — API Open-Meteo (gratuita, sem chave). https://open-meteo.com
 // Reserva: MET Norway (api.met.no), usada quando a Open-Meteo está fora do ar ou sobrecarregada.
-import { gravar, ler } from './store.js?v=26';
+import { gravar, ler } from './store.js?v=27';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const API_RESERVA = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const VALIDADE_MS = 10 * 60 * 1000; // reaproveita a previsão por 10 minutos
 
 /**
- * Classifica a chuva de uma hora. Quando a hora "tem chuva" (mediana ≥ 0,5 mm/h e chance ≥ 30%),
+ * Classifica a chuva de uma hora. Quando a hora "tem chuva" (média ≥ 0,5 mm/h e chance ≥ 30%),
  * usa a escala de intensidade do INMET. Quando não tem, usa a chance de chuva, para não dizer
  * "Sem chuva" numa hora com 50% de chance:
  *   < 20% Sem chuva · 20–39% Pouca chance · 40–59% Pode chover · ≥ 60% Chuva provável
@@ -289,13 +289,10 @@ function montarUrlModelos(lat, lon) {
   return `${API}?${p}`;
 }
 
-const mediana = (v) => {
-  const o = [...v].sort((a, b) => a - b);
-  const m = Math.floor(o.length / 2);
-  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
-};
+// consenso dos modelos: média simples dos valores de cada hora
+const media = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 
-/** Troca a chuva de cada hora pela mediana dos modelos e guarda quantos preveem chuva. */
+/** Troca a chuva de cada hora pela média dos modelos e guarda quantos preveem chuva. */
 export function aplicarConsenso(previsao, json) {
   const h = json?.hourly;
   if (!h?.time) return previsao;
@@ -308,11 +305,11 @@ export function aplicarConsenso(previsao, json) {
     const valores = series.map((s) => s[i]).filter((v) => v != null);
     if (valores.length < 3) continue;
     hora.mmModelo = hora.mm; // valor do modelo principal, só para referência
-    hora.mm = Math.round(mediana(valores) * 10) / 10;
+    hora.mm = Math.round(media(valores) * 10) / 10;
     hora.modelosComChuva = valores.filter((v) => v >= LIMIAR_CHUVA).length;
     hora.totalModelos = valores.length;
   }
-  // totais do dia recalculados com a mediana, para bater com as horas
+  // totais do dia recalculados com a média, para bater com as horas
   for (const dia of previsao.dias) {
     const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString());
     if (doDia.length) dia.mm = Math.round(doDia.reduce((a, x) => a + x.mm, 0) * 10) / 10;
@@ -326,7 +323,7 @@ export function aplicarConsenso(previsao, json) {
 }
 
 /**
- * Temperatura pelo mesmo consenso: cada hora vira a mediana dos 5 modelos, a máxima e a mínima
+ * Temperatura pelo mesmo consenso: cada hora vira a média dos 5 modelos, a máxima e a mínima
  * do dia saem dessas horas e a temperatura "agora" é interpolada entre a hora atual e a próxima.
  */
 export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date()) {
@@ -338,7 +335,7 @@ export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date
     const valores = series.map((s) => s[i]).filter((v) => v != null);
     if (valores.length < 3) continue;
     hora.tempModelo = hora.temp;
-    hora.temp = Math.round(mediana(valores) * 10) / 10;
+    hora.temp = Math.round(media(valores) * 10) / 10;
   }
   for (const dia of previsao.dias) {
     const doDia = previsao.horas.filter((x) => x.data.toDateString() === dia.data.toDateString() && x.tempModelo != null);
@@ -357,7 +354,7 @@ export function aplicarConsensoTemperatura(previsao, h, indice, agora = new Date
   return previsao;
 }
 
-/** Hora com chuva: mediana dos modelos ≥ 0,5 mm/h e chance de pelo menos 30% (quando informada). */
+/** Hora com chuva: média dos modelos ≥ 0,5 mm/h e chance de pelo menos 30% (quando informada). */
 export function horaComChuva(h) {
   if (h.mm < LIMIAR_CHUVA) return false;
   return h.chance == null || h.chance >= 30;

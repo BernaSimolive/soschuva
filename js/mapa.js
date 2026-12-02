@@ -1,6 +1,6 @@
 // Mapa do SOSChuva com MapLibre GL: vetorial, suave e pode ser girado com dois dedos.
 // Girar o mapa não muda nenhuma lógica: GPS, zonas e chuva usam coordenadas (lat/lon).
-import { obterEstilo, CORES } from './mapa-base.js?v=26';
+import { obterEstilo, CORES } from './mapa-base.js?v=27';
 
 const PNG_VAZIO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 

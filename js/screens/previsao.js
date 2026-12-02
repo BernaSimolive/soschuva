@@ -1,7 +1,7 @@
 // Tela 3 — Previsão completa (Hoje / Amanhã / 7 dias)
-import { icones } from '../icones.js?v=26';
-import { obterContexto, ligarAbas } from '../dados.js?v=26';
-import { classificarChuva, classificarPeriodo, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js?v=26';
+import { icones } from '../icones.js?v=27';
+import { obterContexto, ligarAbas } from '../dados.js?v=27';
+import { classificarChuva, classificarPeriodo, formatarMm, formatarHora, formatarHorario, classificarVento, direcaoDoVento } from '../previsao.js?v=27';
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const coresRisco = { alto: ['aviso--alto', '#991B1B'], medio: ['aviso--medio', '#92400E'], baixo: ['aviso--baixo', '#166534'] };
@@ -161,7 +161,7 @@ export function render(app, { estado }) {
     const fontes = painel.querySelector('#p-fontes');
     if (fontes) {
       fontes.textContent = p.consenso
-        ? `Chuva${p.consensoTemp ? ' e temperatura' : ''}: mediana de ${p.consenso} modelos globais (ECMWF, GFS, ICON, JMA e GEM) via Open-Meteo · Chance de chuva: Open-Meteo · Intensidade: INMET · Zonas: OpenStreetMap`
+        ? `Chuva${p.consensoTemp ? ' e temperatura' : ''}: média de ${p.consenso} modelos globais (ECMWF, GFS, ICON, JMA e GEM) via Open-Meteo · Chance de chuva: Open-Meteo · Intensidade: INMET · Zonas: OpenStreetMap`
         : `Previsão: ${p.fonte || 'Open-Meteo'} · Intensidade: INMET · Zonas de risco: OpenStreetMap (GeoSampa na versão final)`;
     }
     painel.setAttribute('aria-labelledby', `aba-${abaAtual}`);

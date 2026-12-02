@@ -535,7 +535,7 @@ fieldset { margin: 0; border: none; padding: 0; min-width: 0; }
   .tela--mapa .painel-inferior { transform: none; top: calc(var(--altura-topo, 140px) + 4px); bottom: 0; overflow-y: auto; transition: top .25s; }
   .tela--mapa .botoes-flutuantes { bottom: 32px; right: 20px; }
   .tela--mapa .maplibregl-ctrl-bottom-right { bottom: 0; }
-  .tela--mapa .painel-camadas { left: 440px; right: auto; top: 20px; }
+  .tela--mapa .painel-camadas { transform-origin: top right; }
   .tela--mapa .faixa-sinal { left: 0; }
   .tela--mapa .bloco { background: var(--branco); box-shadow: var(--sombra-cartao); }
   .tela--mapa .bloco[data-nivel="forte"], .tela--mapa .bloco[data-nivel="muito-forte"] { background: var(--chuva-forte); }
@@ -850,11 +850,32 @@ html[data-movimento="reduzido"]::view-transition-group(*), html[data-movimento="
   .tela:not(.tela--mapa) .abas-externas { padding: 0 36px 12px; }
   /* previsão em três colunas: vento, chance e escala lado a lado */
   .tela--previsao .conteudo--compacto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tela--previsao .conteudo--compacto > [aria-labelledby="t-escala"] { grid-column: auto; }
+  .tela--previsao .conteudo--compacto > [aria-labelledby="t-vento"] { grid-column: span 2; }
   .tela--previsao .conteudo--compacto > [aria-labelledby="t-semana"] { grid-column: span 2; }
   .tela--previsao .resumo { gap: 16px; }
 }
 /* sem o cartão de vento, a chance de chuva ocupa a linha toda em vez de ficar sozinha num canto */
 @media (min-width: 768px) {
   .tela--previsao .conteudo--compacto:not(:has(.vento-cartao)) > [aria-labelledby="t-chance"]:not(:has(~ [aria-labelledby="t-semana"])) { grid-column: 1 / -1; }
+}
+
+/* ---- Ajustes do computador (revisão da versão web) ---- */
+@media (min-width: 768px) {
+  /* cartões da mesma linha com a mesma altura */
+  .tela--previsao .conteudo--compacto, .tela--o-que-fazer .conteudo--compacto,
+  .tela--alertas .conteudo--compacto, .tela--acessibilidade .conteudo--compacto { align-items: stretch; }
+  .tela--o-que-fazer .caixa-sms, .tela--alertas [aria-labelledby="t-hist"] { align-self: start; }
+  /* nenhum cartão sozinho com um buraco ao lado */
+  .tela--alertas .conteudo--compacto > [aria-labelledby="t-hist"],
+  .tela--acessibilidade .conteudo--compacto > [aria-labelledby="t-fontes"] { grid-column: 1 / -1; }
+  .tela--o-que-fazer .conteudo--compacto > .caixa-sms { grid-column: auto; }
+  .tela--previsao .legenda { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* textos centralizados ficam no meio da tela, não presos à esquerda */
+  .tela:not(.tela--mapa) .rodape-fontes, .tela:not(.tela--mapa) .aviso-final { margin-left: auto; margin-right: auto; text-align: center; }
+  /* busca e privacidade: o cabeçalho acompanha a coluna central */
+  .tela--busca .cabecalho, .tela--privacidade .cabecalho { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; padding-left: 20px; padding-right: 20px; }
+  /* permissão: conteúdo e botões juntos, centralizados na altura */
+  .tela--permissao { justify-content: center; }
+  .tela--permissao .conteudo { flex: 0 0 auto; }
+  .tela--permissao .acoes { margin-top: 0; }
 }

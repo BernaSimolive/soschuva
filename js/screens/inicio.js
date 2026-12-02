@@ -344,7 +344,7 @@ export function render(app, { estado, params = {} }) {
     if (estado.local) {
       status(`Local buscado${hora ? ` · atualizado às ${hora}` : ''}`, semInternet ? '#D97706' : 'var(--verde-ok)');
     } else if (semGps) {
-      status(usarGps ? `Sem sinal · última posição às ${horaPos || '–'}` : 'Localização desligada', '#94A3B8');
+      status(usarGps ? (horaPos ? `Sem sinal · última posição às ${horaPos}` : 'Sem sinal de GPS') : 'Localização desligada', '#94A3B8');
     } else if (semInternet) {
       status(`GPS ativo · sem internet desde ${hora || 'agora'}`, '#D97706');
     } else {
@@ -745,12 +745,21 @@ export function render(app, { estado, params = {} }) {
   // ---------- Camadas ----------
   const botaoCamadas = $('#botao-camadas');
   const painel = $('#painel-camadas');
-  botaoCamadas.addEventListener('click', () => {
-    const abrir = painel.hidden || painel.classList.contains('fechando');
+  // no computador o painel abre logo abaixo do botão, dentro da coluna lateral
+  function posicionarPainelCamadas() {
+    if (window.innerWidth < 1024) { painel.style.top = painel.style.left = painel.style.right = ''; return; }
+    const b = botaoCamadas.getBoundingClientRect(), t = tela.getBoundingClientRect();
+    painel.style.top = `${b.bottom - t.top + 8}px`;
+    painel.style.left = `${Math.max(12, b.right - t.left - 250)}px`;
+    painel.style.right = 'auto';
+  }
+  function alternarCamadas(abrir) {
+    if (abrir) posicionarPainelCamadas();
     mostrarComAnimacao(painel, abrir);
     botaoCamadas.setAttribute('aria-expanded', String(abrir));
     botaoCamadas.classList.toggle('botao-redondo--ativo', abrir);
-  });
+  }
+  botaoCamadas.addEventListener('click', () => alternarCamadas(painel.hidden || painel.classList.contains('fechando')));
   $('#camada-chuva').addEventListener('change', (e) => {
     camadaChuvaLigada = e.target.checked;
     desenharChuva(ultimaArea);
@@ -777,7 +786,11 @@ export function render(app, { estado, params = {} }) {
   abrirMenu.addEventListener('click', () => alternarMenu(true));
   $('#fechar-menu').addEventListener('click', () => alternarMenu(false));
   fundo.addEventListener('click', () => alternarMenu(false));
-  const aoTeclar = (e) => { if (e.key === 'Escape' && !menu.hidden) alternarMenu(false); };
+  const aoTeclar = (e) => {
+    if (e.key !== 'Escape') return;
+    if (!menu.hidden) alternarMenu(false);
+    else if (!painel.hidden && !painel.classList.contains('fechando')) { alternarCamadas(false); botaoCamadas.focus(); }
+  };
   document.addEventListener('keydown', aoTeclar);
 
 

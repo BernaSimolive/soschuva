@@ -11,11 +11,11 @@ Professor: Lucio Ferreira Santana
 
 | Integrante | Papel |
 |---|---|
-| Bernardo Simonet Oliveira | Product Owner |
-| André Marques Ferreira | Scrum Master |
-| Maida Alejandra Chaparro Insaurralde | UX/UI, acessibilidade e testes |
-| Pietro Augusto de Carvalho Martins | Front-end e mapa |
-| Rafael Alves de Oliveira | APIs, dados e publicação |
+| Bernardo Simonet Oliveira | 
+| André Marques Ferreira | 
+| Maida Alejandra Chaparro Insaurralde |
+| Pietro Augusto de Carvalho Martins | 
+| Rafael Alves de Oliveira |
 
 ## O problema
 

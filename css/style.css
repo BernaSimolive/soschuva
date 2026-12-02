@@ -957,3 +957,4 @@ button.item-menu { width: 100%; border: 0; background: none; font: inherit; font
 @media (prefers-reduced-motion: reduce) { .tutorial-foco, .tutorial-balao { transition: none; animation: none; } }
 
 .tutorial-botao[hidden] { display: none; }
+.menu-versao { margin: auto 12px 0; padding-top: 12px; font-size: 0.75rem; color: var(--texto-secundario); }

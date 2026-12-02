@@ -1,5 +1,5 @@
 // Service worker do SOSChuva: funciona offline e entrega as notificações.
-const VERSAO = 'soschuva-v24';
+const VERSAO = 'soschuva-v25';
 const ESSENCIAIS = [
   './',
   './css/style.css',
@@ -22,6 +22,7 @@ const ESSENCIAIS = [
   './js/dados.js',
   './js/demo.js',
   './js/tutorial.js',
+  './js/versao.js',
   './js/icones.js',
   './js/localizacao.js',
   './js/mapa-base.js',
@@ -88,7 +89,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     try {
       const controle = new AbortController();
-      const tempo = setTimeout(() => controle.abort(), 5000);
+      const tempo = setTimeout(() => controle.abort(), 12000);
       const resp = await fetch(req, { signal: controle.signal, cache: 'no-cache' });
       clearTimeout(tempo);
       if (resp.ok) { const copia = resp.clone(); caches.open(VERSAO).then((c) => c.put(req, copia)); }

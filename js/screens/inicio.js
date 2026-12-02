@@ -17,6 +17,7 @@ import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } fr
 import { notificarSimulacao, INTERVALO_MIN, testarNotificacao } from '../alertas.js';
 import { demoAtivo, painelDemoHtml } from '../demo.js';
 import { iniciarTutorial } from '../tutorial.js';
+import { VERSAO_APP } from '../versao.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;
@@ -153,6 +154,7 @@ export function render(app, { estado, params = {} }) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
         Ajuda · como usar o app
       </button>
+      <p class="menu-versao">SOSChuva · versão ${VERSAO_APP}</p>
     </nav>
 
     ${demoAtivo() ? painelDemoHtml(CENARIOS) : ''}

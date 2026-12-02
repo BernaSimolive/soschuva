@@ -1,3 +1,4 @@
+import { VERSAO_APP } from './versao.js';
 // SOSChuva — roteador de telas (página única, rotas por #/nome)
 import { ler } from './store.js';
 import * as permissao from './screens/permissao.js';
@@ -119,6 +120,24 @@ document.addEventListener('keydown', (e) => {
 });
 
 // PWA: instala o service worker (funciona offline e permite notificações)
+// Autocorreção: se o aparelho estiver preso numa versão antiga guardada, limpa o cache e recarrega.
+// Compara a versão deste arquivo com a publicada no servidor (sem cache). Faz isso uma vez por sessão.
+async function conferirVersao() {
+  if (!navigator.onLine || location.protocol === 'file:') return;
+  try {
+    const publicada = (await fetch('versao.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))).trim();
+    if (!publicada || publicada === VERSAO_APP || sessionStorage.getItem('soschuva.atualizou') === publicada) return;
+    sessionStorage.setItem('soschuva.atualizou', publicada);
+    const nomes = await caches.keys();
+    await Promise.all(nomes.filter((n) => n !== 'soschuva-mapa').map((n) => caches.delete(n)));
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(regs.map((r) => r.unregister()));
+    location.reload();
+  } catch { /* sem rede: segue com o que tem */ }
+}
+conferirVersao();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); });
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {

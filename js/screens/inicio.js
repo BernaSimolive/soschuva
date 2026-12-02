@@ -16,6 +16,7 @@ import { criarMapa } from '../mapa.js';
 import { CENARIOS, eCenario, previsaoSimulada, zonasSimuladas, areaSimulada } from '../simulacao.js';
 import { notificarSimulacao, INTERVALO_MIN, testarNotificacao } from '../alertas.js';
 import { demoAtivo, painelDemoHtml } from '../demo.js';
+import { iniciarTutorial } from '../tutorial.js';
 
 const SAO_PAULO = { lat: -23.5505, lon: -46.6333 };
 const RECARREGAR_APOS_M = 300;
@@ -148,6 +149,10 @@ export function render(app, { estado, params = {} }) {
       <a class="item-menu" href="#/busca">Buscar local</a>
       <a class="item-menu" href="#/alertas">Alertas</a>
       <a class="item-menu" href="#/acessibilidade">Acessibilidade e dados</a>
+      <button type="button" class="item-menu item-menu--ajuda" id="abrir-ajuda">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
+        Ajuda · como usar o app
+      </button>
     </nav>
 
     ${demoAtivo() ? painelDemoHtml(CENARIOS) : ''}
@@ -805,6 +810,16 @@ export function render(app, { estado, params = {} }) {
     if (abrir) menu.querySelector('a').focus(); else abrirMenu.focus();
   }
   abrirMenu.addEventListener('click', () => alternarMenu(true));
+  $('#abrir-ajuda').addEventListener('click', () => {
+    mostrarComAnimacao(menu, false); mostrarComAnimacao(fundo, false);
+    abrirMenu.setAttribute('aria-expanded', 'false');
+    setTimeout(() => iniciarTutorial(tela, {
+      computador: () => largo.matches,
+      // devolve true quando precisou abrir (o tutorial espera a animação para medir)
+      abrirPainel: () => { if (largo.matches) { if (!lateralRecolhida) return false; alternarLateral(true); return true; } if (painelAberto) return false; abrirPainel(true); return true; },
+      semMovimento,
+    }), semMovimento() ? 0 : 250);
+  });
   $('#fechar-menu').addEventListener('click', () => alternarMenu(false));
   fundo.addEventListener('click', () => alternarMenu(false));
   const aoTeclar = (e) => {
